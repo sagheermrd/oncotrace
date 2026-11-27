@@ -526,11 +526,14 @@ describe('InputFiles API (e2e)', () => {
       // Confirm the storage adapter received the backend-generated key.
       expect(objectStorageMock.createPresignedUploadUrl).toHaveBeenCalledOnce();
 
-      expect(objectStorageMock.createPresignedUploadUrl).toHaveBeenCalledWith({
-        key: fileBeforeUpload.storageKey,
-        expiresInSeconds: 600,
-        contentType: 'application/octet-stream',
-      });
+      expect(objectStorageMock.createPresignedUploadUrl).toHaveBeenCalledWith(
+        expect.objectContaining({
+          key: fileBeforeUpload.storageKey,
+          expiresInSeconds: 600,
+          contentType: 'application/octet-stream',
+          checksumSha256: 'a'.repeat(64),
+        }),
+      );
 
       // InputFile should now be UPLOADING.
       const updatedFile = await prisma.inputFile.findUniqueOrThrow({
@@ -736,6 +739,215 @@ describe('InputFiles API (e2e)', () => {
     });
   });
 
+  describe('POST /input-files/:inputFileId/complete', () => {
+    async function createUploadingFile() {
+      const created = await registerFile(caseId, sampleId);
+
+      expect(created.status).toBe(201);
+
+      const inputFileId = created.body.id;
+
+      const uploadResponse = await request(app.getHttpServer())
+        .post(`${API_PREFIX}/input-files/${inputFileId}/upload-url`)
+        .send({
+          contentType: 'application/octet-stream',
+        });
+
+      expect(uploadResponse.status).toBe(201);
+
+      return {
+        inputFileId,
+        uploadSessionId: uploadResponse.body.uploadSessionId,
+      };
+    }
+
+    async function completeUpload(
+      inputFileId: string,
+      uploadSessionId: string,
+    ) {
+      return request(app.getHttpServer())
+        .post(`${API_PREFIX}/input-files/${inputFileId}/complete`)
+        .send({ uploadSessionId });
+    }
+
+    it('verifies the stored object and completes the upload', async () => {
+      const { inputFileId, uploadSessionId } = await createUploadingFile();
+
+      const checksum = 'a'.repeat(64);
+      const checksumBase64 = Buffer.from(checksum, 'hex').toString('base64');
+
+      objectStorageMock.getObjectMetadata.mockResolvedValueOnce({
+        contentLength: 104857600,
+        contentType: 'application/octet-stream',
+        etag: '"example-etag"',
+        checksumSha256: checksumBase64,
+        lastModified: new Date(),
+      });
+
+      const response = await completeUpload(inputFileId, uploadSessionId);
+
+      expect(response.status).toBe(201);
+
+      expect(response.body).toMatchObject({
+        inputFileId,
+        uploadSessionId,
+        status: 'UPLOADED',
+        actualSizeBytes: '104857600',
+        actualChecksumSha256: checksum,
+      });
+
+      expect(response.body.verifiedAt).toBeDefined();
+
+      expect(objectStorageMock.getObjectMetadata).toHaveBeenCalledOnce();
+
+      const file = await prisma.inputFile.findUniqueOrThrow({
+        where: { id: inputFileId },
+      });
+
+      expect(file.status).toBe('UPLOADED');
+      expect(file.actualSizeBytes).toBe(BigInt(104857600));
+      expect(file.actualChecksumSha256).toBe(checksum);
+      expect(file.verifiedAt).toBeInstanceOf(Date);
+
+      const session = await prisma.uploadSession.findUniqueOrThrow({
+        where: { id: uploadSessionId },
+      });
+
+      expect(session.status).toBe('COMPLETED');
+      expect(session.completedAt).toBeInstanceOf(Date);
+    });
+
+    it('returns 409 when the object has not been uploaded yet', async () => {
+      const { inputFileId, uploadSessionId } = await createUploadingFile();
+
+      objectStorageMock.getObjectMetadata.mockResolvedValueOnce(null);
+
+      const response = await completeUpload(inputFileId, uploadSessionId);
+
+      expect(response.status).toBe(409);
+
+      const file = await prisma.inputFile.findUniqueOrThrow({
+        where: { id: inputFileId },
+      });
+
+      expect(file.status).toBe('UPLOADING');
+
+      const session = await prisma.uploadSession.findUniqueOrThrow({
+        where: { id: uploadSessionId },
+      });
+
+      expect(session.status).toBe('INITIATED');
+    });
+
+    it('marks the upload as FAILED when the actual size does not match', async () => {
+      const { inputFileId, uploadSessionId } = await createUploadingFile();
+
+      objectStorageMock.getObjectMetadata.mockResolvedValueOnce({
+        contentLength: 500,
+        contentType: 'application/octet-stream',
+        etag: '"example-etag"',
+        checksumSha256: null,
+        lastModified: new Date(),
+      });
+
+      const response = await completeUpload(inputFileId, uploadSessionId);
+
+      expect(response.status).toBe(409);
+
+      const file = await prisma.inputFile.findUniqueOrThrow({
+        where: { id: inputFileId },
+      });
+
+      expect(file.status).toBe('FAILED');
+      expect(file.failureReason).toContain('size');
+
+      const session = await prisma.uploadSession.findUniqueOrThrow({
+        where: { id: uploadSessionId },
+      });
+
+      expect(session.status).toBe('FAILED');
+    });
+
+    it('marks the upload as FAILED when the checksum does not match', async () => {
+      const { inputFileId, uploadSessionId } = await createUploadingFile();
+
+      const incorrectChecksum = 'b'.repeat(64);
+
+      objectStorageMock.getObjectMetadata.mockResolvedValueOnce({
+        contentLength: 104857600,
+        contentType: 'application/octet-stream',
+        etag: '"example-etag"',
+        checksumSha256: Buffer.from(incorrectChecksum, 'hex').toString(
+          'base64',
+        ),
+        lastModified: new Date(),
+      });
+
+      const response = await completeUpload(inputFileId, uploadSessionId);
+
+      expect(response.status).toBe(409);
+
+      const file = await prisma.inputFile.findUniqueOrThrow({
+        where: { id: inputFileId },
+      });
+
+      expect(file.status).toBe('FAILED');
+      expect(file.failureReason).toContain('checksum');
+
+      const session = await prisma.uploadSession.findUniqueOrThrow({
+        where: { id: uploadSessionId },
+      });
+
+      expect(session.status).toBe('FAILED');
+    });
+
+    it('does not complete an upload session belonging to another file', async () => {
+      const first = await createUploadingFile();
+      const second = await createUploadingFile();
+
+      objectStorageMock.getObjectMetadata.mockResolvedValueOnce({
+        contentLength: 104857600,
+        contentType: 'application/octet-stream',
+        etag: '"example-etag"',
+        checksumSha256: Buffer.from('a'.repeat(64), 'hex').toString('base64'),
+        lastModified: new Date(),
+      });
+
+      const response = await completeUpload(
+        first.inputFileId,
+        second.uploadSessionId,
+      );
+
+      expect(response.status).toBe(404);
+
+      expect(objectStorageMock.getObjectMetadata).not.toHaveBeenCalled();
+    });
+
+    it('returns the successful result when the same session is completed twice', async () => {
+      const { inputFileId, uploadSessionId } = await createUploadingFile();
+
+      objectStorageMock.getObjectMetadata.mockResolvedValueOnce({
+        contentLength: 104857600,
+        contentType: 'application/octet-stream',
+        etag: '"example-etag"',
+        checksumSha256: Buffer.from('a'.repeat(64), 'hex').toString('base64'),
+        lastModified: new Date(),
+      });
+
+      const firstResponse = await completeUpload(inputFileId, uploadSessionId);
+
+      expect(firstResponse.status).toBe(201);
+
+      const secondResponse = await completeUpload(inputFileId, uploadSessionId);
+
+      expect(secondResponse.status).toBe(201);
+      expect(secondResponse.body.status).toBe('UPLOADED');
+
+      // Storage metadata should only be checked on the first completion.
+      expect(objectStorageMock.getObjectMetadata).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('Authorization', () => {
     it('rejects generating an upload URL without organization membership', async () => {
       const created = await registerFile(caseId, sampleId);
@@ -810,6 +1022,43 @@ describe('InputFiles API (e2e)', () => {
           fileType: 'BAM',
         });
         expect(response.status).toBe(403);
+      } finally {
+        await ensureTestMembership();
+      }
+    });
+    it('rejects upload completion without organization membership', async () => {
+      const created = await registerFile(caseId, sampleId);
+      expect(created.status).toBe(201);
+
+      const inputFileId = created.body.id;
+
+      const upload = await request(app.getHttpServer())
+        .post(`${API_PREFIX}/input-files/${inputFileId}/upload-url`)
+        .send({
+          contentType: 'application/octet-stream',
+        });
+
+      expect(upload.status).toBe(201);
+
+      await prisma.membership.delete({
+        where: {
+          organizationId_userId: {
+            organizationId: TEST_ORG_ID,
+            userId: TEST_USER_ID,
+          },
+        },
+      });
+
+      try {
+        const response = await request(app.getHttpServer())
+          .post(`${API_PREFIX}/input-files/${inputFileId}/complete`)
+          .send({
+            uploadSessionId: upload.body.uploadSessionId,
+          });
+
+        expect(response.status).toBe(403);
+
+        expect(objectStorageMock.getObjectMetadata).not.toHaveBeenCalled();
       } finally {
         await ensureTestMembership();
       }

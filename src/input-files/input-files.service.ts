@@ -8,10 +8,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { InputFileStatus, Prisma } from '../generated/prisma/client.js';
+import {
+  InputFileStatus,
+  Prisma,
+  UploadSessionStatus,
+} from '../generated/prisma/client.js';
 import { OBJECT_STORAGE } from '../storage/storage.constants.js';
 import type { ObjectStorage } from '../storage/interfaces/object-storage.interface.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-request.js';
+import type { CompleteUploadDto } from './dto/complete-upload.dto.js';
 
 import storageConfig from '../config/storage.config.js';
 import type { ConfigType } from '@nestjs/config';
@@ -25,6 +30,14 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateInputFileDto } from './dto/create-input-file.dto.js';
 
 type InputFileRecord = Prisma.InputFileGetPayload<{}>;
+
+function base64Sha256ToHex(base64: string): string {
+  const buffer = Buffer.from(base64, 'base64');
+  if (buffer.length !== 32) {
+    throw new Error('Invalid base64-encoded SHA-256 checksum');
+  }
+  return buffer.toString('hex');
+}
 
 @Injectable()
 export class InputFilesService {
@@ -156,16 +169,35 @@ export class InputFilesService {
         key: inputFile.storageKey,
         expiresInSeconds,
         contentType,
+        ...(inputFile.expectedSizeBytes !== null
+          ? {
+              contentLength: Number(inputFile.expectedSizeBytes),
+            }
+          : {}),
+        ...(inputFile.expectedChecksumSha256
+          ? {
+              checksumSha256: inputFile.expectedChecksumSha256,
+            }
+          : {}),
       });
+
+      const requiredHeaders: Record<string, string> = {
+        'Content-Type': contentType,
+      };
+
+      if (inputFile.expectedChecksumSha256) {
+        requiredHeaders['x-amz-checksum-sha256'] = Buffer.from(
+          inputFile.expectedChecksumSha256,
+          'hex',
+        ).toString('base64');
+      }
 
       return {
         uploadSessionId: uploadFileSession.id,
         uploadUrl,
         method: 'PUT' as const,
         expiresAt,
-        requiredHeaders: {
-          'Content-Type': contentType,
-        },
+        requiredHeaders,
       };
     } catch (error) {
       // The session exists but signing failed. Mark it failed.
@@ -200,7 +232,6 @@ export class InputFilesService {
   ) {
     await this.assertMembership(userId, organizationId);
     await this.assertSampleAccess(organizationId, caseId, sampleId);
-
     const storageKey = `organizations/${organizationId}/samples/${sampleId}/input-files/${randomUUID()}`;
 
     if (dto.expectedSizeBytes !== undefined) {
@@ -231,6 +262,191 @@ export class InputFilesService {
     });
 
     return this.toResponseDto(inputFile);
+  }
+
+  async completeUpload(
+    InputFileId: string,
+    uploadSessionId: string,
+    user: AuthenticatedUser,
+  ) {
+    await this.assertMembership(user.userId, user.organizationId);
+
+    const file = await this.prisma.inputFile.findFirst({
+      where: { id: InputFileId, organizationId: user.organizationId },
+    });
+
+    if (!file) {
+      throw new NotFoundException('Input file not found');
+    }
+
+    const uploadSession = await this.prisma.uploadSession.findFirst({
+      where: {
+        id: uploadSessionId,
+        inputFileId: file.id,
+        organizationId: user.organizationId,
+      },
+    });
+
+    if (!uploadSession) {
+      throw new NotFoundException('Upload session not found');
+    }
+
+    if (
+      uploadSession.status === UploadSessionStatus.COMPLETED &&
+      file.status === InputFileStatus.UPLOADED &&
+      file.verifiedAt
+    ) {
+      return {
+        inputFileId: file.id,
+        uploadSessionId: uploadSession.id,
+        status: InputFileStatus.UPLOADED,
+        actualSizeBytes: file.actualSizeBytes?.toString() ?? '0',
+        actualChecksumSha256: file.actualChecksumSha256,
+        verifiedAt: file.verifiedAt,
+      };
+    }
+
+    if (uploadSession.status !== UploadSessionStatus.INITIATED) {
+      throw new ConflictException('Upload session is no longer active');
+    }
+
+    if (file.status !== InputFileStatus.UPLOADING) {
+      throw new ConflictException('Input file is not in the uploading state');
+    }
+
+    // Check session expiration
+    if (uploadSession.expiresAt.getTime() <= Date.now()) {
+      await this.prisma.$transaction([
+        this.prisma.uploadSession.updateMany({
+          where: {
+            id: uploadSession.id,
+            status: UploadSessionStatus.INITIATED,
+          },
+          data: { status: UploadSessionStatus.EXPIRED },
+        }),
+        this.prisma.inputFile.updateMany({
+          where: {
+            id: file.id,
+            organizationId: user.organizationId,
+            status: InputFileStatus.UPLOADING,
+          },
+          data: {
+            status: InputFileStatus.FAILED,
+            failureReason: 'Upload session expired',
+          },
+        }),
+      ]);
+
+      throw new ConflictException('Upload session has expired');
+    }
+    // Ask storage for authoritative metadata about the uploaded object.
+    const metadata = await this.objectStorage.getObjectMetadata(
+      file.storageKey,
+    );
+    if (!metadata) {
+      throw new ConflictException(
+        'Uploaded object not found in storage. It may have been deleted or the upload may not have completed successfully.',
+      );
+    }
+    if (metadata.contentLength === undefined) {
+      throw new ConflictException(
+        'Storage did not return the uploaded object size',
+      );
+    }
+    const actualSizeBytes = BigInt(metadata.contentLength);
+    // 6. Verify expected size if supplied.
+    if (
+      file.expectedSizeBytes !== null &&
+      actualSizeBytes !== file.expectedSizeBytes
+    ) {
+      await this.failUpload(
+        file.id,
+        uploadSession.id,
+        user.organizationId,
+        'Uploaded file size does not match expected size',
+      );
+      throw new ConflictException(
+        'Uploaded file size does not match expected size',
+      );
+    }
+    // 7. Verify SHA-256 if the user supplied an expected checksum.
+    const actualChecksumSha256 = metadata.checksumSha256
+      ? base64Sha256ToHex(metadata.checksumSha256).toLocaleLowerCase()
+      : null;
+    if (file.expectedChecksumSha256 && !actualChecksumSha256) {
+      await this.failUpload(
+        file.id,
+        uploadSession.id,
+        user.organizationId,
+        'Storage did not provide a SHA-256 checksum',
+      );
+      throw new ConflictException('Unable to verify uploaded file checksum');
+    }
+
+    if (
+      file.expectedChecksumSha256 &&
+      actualChecksumSha256 !== file.expectedChecksumSha256
+    ) {
+      await this.failUpload(
+        file.id,
+        uploadSession.id,
+        user.organizationId,
+        'Uploaded file checksum does not match expected checksum',
+      );
+      throw new ConflictException(
+        'Uploaded file checksum does not match expected checksum',
+      );
+    }
+
+    // 8. Atomically complete the session and update the file.
+    const verifiedAt = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const sessionUpdate = await tx.uploadSession.updateMany({
+        where: {
+          id: uploadSession.id,
+          organizationId: user.organizationId,
+          status: UploadSessionStatus.INITIATED,
+        },
+        data: {
+          status: UploadSessionStatus.COMPLETED,
+          completedAt: verifiedAt,
+        },
+      });
+      if (sessionUpdate.count !== 1) {
+        throw new ConflictException(
+          'Upload session was already completed or changed',
+        );
+      }
+
+      const inputFileUpdate = await tx.inputFile.updateMany({
+        where: {
+          id: file.id,
+          organizationId: user.organizationId,
+          status: InputFileStatus.UPLOADING,
+        },
+        data: {
+          status: InputFileStatus.UPLOADED,
+          actualSizeBytes,
+          actualChecksumSha256,
+          verifiedAt,
+          failureReason: null,
+        },
+      });
+      if (inputFileUpdate.count !== 1) {
+        throw new ConflictException(
+          'Input file was already completed or changed',
+        );
+      }
+    });
+
+    return {
+      inputFileId: file.id,
+      uploadSessionId: uploadSession.id,
+      status: InputFileStatus.UPLOADED,
+      actualSizeBytes: actualSizeBytes.toString(),
+      actualChecksumSha256,
+      verifiedAt,
+    };
   }
 
   async findAllInputFiles(
@@ -269,5 +485,36 @@ export class InputFilesService {
     }
 
     return this.toResponseDto(inputFile);
+  }
+
+  private async failUpload(
+    inputFileId: string,
+    uploadSessionId: string,
+    organizationId: string,
+    reason: string,
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.uploadSession.updateMany({
+        where: {
+          id: uploadSessionId,
+          organizationId,
+          status: UploadSessionStatus.INITIATED,
+        },
+        data: {
+          status: UploadSessionStatus.FAILED,
+        },
+      }),
+      this.prisma.inputFile.updateMany({
+        where: {
+          id: inputFileId,
+          organizationId,
+          status: InputFileStatus.UPLOADING,
+        },
+        data: {
+          status: InputFileStatus.FAILED,
+          failureReason: reason,
+        },
+      }),
+    ]);
   }
 }

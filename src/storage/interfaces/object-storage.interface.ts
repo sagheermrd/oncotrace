@@ -3,6 +3,7 @@ export interface CreatePresignedUploadUrlInput {
   expiresInSeconds: number;
   contentType?: string;
   contentLength?: number;
+  checksumSha256?: string;
 }
 
 export interface StoredObjectMetadata {

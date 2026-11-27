@@ -9,7 +9,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateCaseDto } from './dto/create-case.dto.js';
 import { AuthenticatedUser } from '../auth/dev-auth.guard.js';
-import { ListCaseQueryDto } from './dto/list-cases-query.dto.ts';
+import { ListCaseQueryDto } from './dto/list-cases-query.dto.js';
 
 type CaseCursor = {
   createdAt: string;
@@ -50,7 +50,7 @@ function decodeCursor(cursor: string): CaseCursor {
 
 @Injectable()
 export class CasesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   private async assertMembership(user: AuthenticatedUser) {
     const membership = await this.prisma.membership.findUnique({
@@ -142,9 +142,9 @@ export class CasesService {
         nextCursor:
           hasNextPage && lastItem
             ? encodeCursor({
-                createdAt: lastItem.createdAt.toISOString(),
-                id: lastItem.id,
-              })
+              createdAt: lastItem.createdAt.toISOString(),
+              id: lastItem.id,
+            })
             : null,
       },
     };

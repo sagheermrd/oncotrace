@@ -16,6 +16,13 @@ import {
 } from './interfaces/object-storage.interface.js';
 import { S3_CLIENT } from './storage.constants.js';
 
+function hexSha256ToBase64(hex: string): string {
+  if (!/^[a-fA-F0-9]{64}$/.test(hex)) {
+    throw new Error('Invalid SHA-256 checksum');
+  }
+
+  return Buffer.from(hex, 'hex').toString('base64');
+}
 @Injectable()
 export class S3StorageService implements ObjectStorage, OnModuleDestroy {
   constructor(
@@ -28,17 +35,23 @@ export class S3StorageService implements ObjectStorage, OnModuleDestroy {
   async createPresignedUploadUrl(
     input: CreatePresignedUploadUrlInput,
   ): Promise<string> {
-    const { key, expiresInSeconds, contentType, contentLength } = input;
-
     const command = new PutObjectCommand({
       Bucket: this.config.bucket,
-      Key: key,
-      ...(contentType ? { ContentType: contentType } : {}),
-      ...(contentLength ? { ContentLength: contentLength } : {}),
+      Key: input.key,
+      ...(input.contentType ? { ContentType: input.contentType } : {}),
+      ...(input.contentLength !== undefined
+        ? { ContentLength: input.contentLength }
+        : {}),
+      ...(input.checksumSha256
+        ? {
+            ChecksumAlgorithm: 'SHA256',
+            ChecksumSHA256: hexSha256ToBase64(input.checksumSha256),
+          }
+        : {}),
     });
 
     return getSignedUrl(this.s3Client, command, {
-      expiresIn: expiresInSeconds,
+      expiresIn: input.expiresInSeconds,
     });
   }
 
@@ -47,6 +60,7 @@ export class S3StorageService implements ObjectStorage, OnModuleDestroy {
       const command = new HeadObjectCommand({
         Bucket: this.config.bucket,
         Key: key,
+        ChecksumMode: 'ENABLED',
       });
 
       const response = await this.s3Client.send(command);

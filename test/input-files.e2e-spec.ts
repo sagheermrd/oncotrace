@@ -307,7 +307,7 @@ describe('InputFiles API (e2e)', () => {
         fileName: 'sample_R1.fastq.gz',
         fileType: 'FASTQ',
         expectedSizeBytes: '104857600',
-        expectedChecksumSha256: 'a'.repeat(64),
+        expectedChecksumSha256: 'a'.repeat(64), // generated value 'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo='
         status: 'REGISTERED',
       });
 
@@ -570,6 +570,7 @@ describe('InputFiles API (e2e)', () => {
 
       expect(response.body.requiredHeaders).toEqual({
         'Content-Type': 'application/gzip',
+        'x-amz-checksum-sha256': 'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo=',
       });
 
       expect(objectStorageMock.createPresignedUploadUrl).toHaveBeenCalledWith(

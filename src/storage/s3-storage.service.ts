@@ -39,9 +39,6 @@ export class S3StorageService implements ObjectStorage, OnModuleDestroy {
       Bucket: this.config.bucket,
       Key: input.key,
       ...(input.contentType ? { ContentType: input.contentType } : {}),
-      ...(input.contentLength !== undefined
-        ? { ContentLength: input.contentLength }
-        : {}),
       ...(input.checksumSha256
         ? {
             ChecksumAlgorithm: 'SHA256',
@@ -52,6 +49,11 @@ export class S3StorageService implements ObjectStorage, OnModuleDestroy {
 
     return getSignedUrl(this.s3Client, command, {
       expiresIn: input.expiresInSeconds,
+      // Keep the checksum as a signed HTTP header,
+      // rather than moving it into the URL query string.
+      unhoistableHeaders: new Set(['x-amz-checksum-sha256']),
+      // Explicitly include Content-Type in the signature.
+      signableHeaders: new Set(['content-type']),
     });
   }
 

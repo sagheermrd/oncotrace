@@ -16,6 +16,28 @@ services:
       interval: 30s
       timeout: 30s
       retries: 5
+      start_period: 5s
+  minio:
+    image: chainguard/minio:latest
+    container_name: oncotrace-minio
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - oncotrace_minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 volumes:
   oncotrace_pgdata:
     name: oncotrace_pgdata
+  oncotrace_minio_data:
+    name: oncotrace_minio_data

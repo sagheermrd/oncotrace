@@ -3,17 +3,21 @@ import { registerAs } from '@nestjs/config';
 function getOptionalBoolean(
   val: string | undefined,
   defaultValue: boolean,
-): boolean | undefined {
+): boolean {
   if (val === undefined || val.trim() === '') {
     return defaultValue;
   }
+
   const normalizedVal = val.trim().toLowerCase();
+
   if (normalizedVal === 'true') {
     return true;
   }
+
   if (normalizedVal === 'false') {
     return false;
   }
+
   throw new Error('S3_FORCE_PATH_STYLE must be true or false');
 }
 
@@ -23,6 +27,7 @@ export default registerAs('storage', () => {
   const endpoint = process.env.S3_ENDPOINT?.trim() || undefined;
 
   const accessKeyId = process.env.S3_ACCESS_KEY_ID?.trim() || undefined;
+
   const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY?.trim() || undefined;
 
   if (!bucket) {
@@ -35,20 +40,36 @@ export default registerAs('storage', () => {
     );
   }
 
+  const forcePathStyle = getOptionalBoolean(
+    process.env.S3_FORCE_PATH_STYLE,
+    Boolean(endpoint),
+  );
+
+  const uploadUrlExpiresInSeconds = Number(
+    process.env.S3_UPLOAD_URL_EXPIRATION_SECONDS ?? 600,
+  );
+
+  if (
+    !Number.isInteger(uploadUrlExpiresInSeconds) ||
+    uploadUrlExpiresInSeconds < 1 ||
+    uploadUrlExpiresInSeconds > 604800
+  ) {
+    throw new Error(
+      'S3_UPLOAD_URL_EXPIRATION_SECONDS must be an integer between 1 and 604800',
+    );
+  }
+
   return {
     bucket,
     region,
     endpoint,
     accessKeyId,
     secretAccessKey,
-    forcePathStyle: getOptionalBoolean(
-      process.env.S3_FORCE_PATH_STYLE,
-      Boolean(endpoint),
-    ),
+    forcePathStyle,
     credentials:
       accessKeyId && secretAccessKey
         ? { accessKeyId, secretAccessKey }
         : undefined,
-    UploadUrlExpirationSeconds: 600, // 10 minutes
+    uploadUrlExpiresInSeconds,
   };
 });

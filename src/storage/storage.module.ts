@@ -6,6 +6,8 @@ import storageConfig from '../config/storage.config.js';
 import { S3StorageService } from './s3-storage.service.js';
 import { OBJECT_STORAGE, S3_CLIENT } from './storage.constants.js';
 
+type StorageConfiguration = ReturnType<typeof storageConfig>;
+
 @Module({
   imports: [ConfigModule],
   providers: [
@@ -14,7 +16,7 @@ import { OBJECT_STORAGE, S3_CLIENT } from './storage.constants.js';
       inject: [ConfigService],
       useFactory: (configService: ConfigService): S3Client => {
         const config =
-          configService.getOrThrow<ReturnType<typeof storageConfig>>('storage');
+          configService.getOrThrow<StorageConfiguration>('storage');
 
         return new S3Client({
           region: config.region,

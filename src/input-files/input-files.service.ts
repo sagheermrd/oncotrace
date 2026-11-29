@@ -129,7 +129,7 @@ export class InputFilesService {
     }
 
     const expiresInSeconds =
-      this.storageConfiguration.UploadUrlExpirationSeconds;
+      this.storageConfiguration.uploadUrlExpiresInSeconds ?? 600;
     const expiresAt = new Date(Date.now() + expiresInSeconds * 1000);
     // Atomically claim the file for uploading and create a session.
     const uploadFileSession = await this.prisma.$transaction(async (tx) => {
@@ -169,11 +169,6 @@ export class InputFilesService {
         key: inputFile.storageKey,
         expiresInSeconds,
         contentType,
-        ...(inputFile.expectedSizeBytes !== null
-          ? {
-              contentLength: Number(inputFile.expectedSizeBytes),
-            }
-          : {}),
         ...(inputFile.expectedChecksumSha256
           ? {
               checksumSha256: inputFile.expectedChecksumSha256,

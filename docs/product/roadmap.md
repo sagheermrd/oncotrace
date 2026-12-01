@@ -12,6 +12,16 @@
 - [x] Establish Vitest testing setup.
 - [x] Implement initial E2E tests.
 
+## Phase 1.1 — Stage 0: Product and Repository Baseline
+
+- [x] Reconcile product and implementation status.
+- [x] Define the MVP and explicit non-goals.
+- [x] Define the VCF-focused primary workflow.
+- [x] Document development and production authentication boundaries.
+- [x] Document the backend/frontend REST API contract approach.
+- [x] Align architecture and data-flow documentation with current implementation.
+- [ ] Replace development authentication with production identity and authorization.
+
 ## Phase 2 — Samples and Input Files
 
 - [x] Define Sample model.
@@ -21,19 +31,22 @@
 - [x] Implement sample creation API.
 - [x] Implement sample listing API.
 - [x] Implement sample retrieval API.
-- [ ] Add sample validation and authorization tests.
-- [ ] Implement input-file metadata API.
-- [ ] Add input-file metadata tests.
+- [x] Add sample validation and authorization tests.
+- [x] Implement input-file metadata API.
+- [x] Add input-file metadata tests.
+- [x] Implement private object-storage configuration for local MinIO.
+- [x] Implement presigned upload URLs and upload-session verification.
+- [x] Implement size and SHA-256 verification after upload.
 
 ## Phase 3 — Secure File Storage
 
-- [ ] Select object-storage provider.
-- [ ] Design upload authorization.
-- [ ] Implement upload workflow.
-- [ ] Implement checksum verification.
-- [ ] Implement file validation.
+- [x] Select private S3-compatible object storage.
+- [x] Design upload authorization.
+- [x] Implement upload workflow.
+- [x] Implement checksum verification.
+- [ ] Implement VCF format validation.
 - [ ] Implement failed-upload cleanup.
-- [ ] Add file download authorization.
+- [ ] Add file download authorization if required by the VCF workflow.
 
 ## Phase 4 — Analysis Pipeline
 

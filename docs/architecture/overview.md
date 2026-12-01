@@ -27,7 +27,7 @@ Primary goals:
 | Validation     | class-validator / class-transformer | Request validation           |
 | Testing        | Vitest                              | Unit and E2E testing         |
 | Frontend       | React + TypeScript                  | Planned user interface       |
-| Object storage | To be selected                      | Planned genomic file storage |
+| Object storage | S3-compatible storage / MinIO       | Genomic file storage         |
 | Queue          | To be selected                      | Planned asynchronous jobs    |
 
 ## 3. Architectural Style
@@ -43,6 +43,7 @@ Initial modules:
 - Cases
 - Samples
 - Input Files
+- Storage
 
 Planned modules:
 
@@ -102,7 +103,18 @@ Responsibilities:
 - Enforce authorization policies.
 - Provide organization context to application services.
 
-The current development authentication guard is for local development and testing only.
+The current development guard is for local development and testing only. It supplies a fixed
+development user and organization and is disabled outside `NODE_ENV=development`.
+
+Production authentication must:
+
+- Authenticate the user from a verified identity provider or bearer token.
+- Resolve organization memberships from persistent identity.
+- Reject unauthenticated and unauthorized requests.
+- Derive organization and user context server-side.
+- Apply role checks where a write or administrative operation requires them.
+
+The development guard must not be used as production authorization.
 
 ### Cases Module
 
@@ -130,6 +142,22 @@ Responsibilities:
 - Manage file lifecycle state.
 - Coordinate secure file storage.
 - Initiate validation workflows.
+
+Current implementation includes metadata registration, presigned uploads, upload-session
+lifecycle state, private-storage access, and server-side size/checksum verification.
+Full VCF format validation is planned.
+
+### Storage Module
+
+Responsibilities:
+
+- Configure an S3-compatible client.
+- Generate presigned PUT URLs.
+- Read authoritative object metadata.
+- Delete objects if cleanup is implemented.
+
+MinIO is used for local development. The storage interface remains provider-independent
+for later transition to managed S3-compatible object storage.
 
 ### Prisma Module
 
@@ -161,7 +189,13 @@ Application authorization and database integrity are complementary controls.
 - Consistent HTTP status codes.
 - Cursor-based pagination for collections.
 - Organization context derived from authentication.
-- OpenAPI documentation planned.
+- OpenAPI/Swagger documentation for DTOs and endpoints.
+
+The frontend contract should be consumed through generated or reviewed TypeScript API types,
+not by sharing backend classes or database entities. JSON remains the transport format.
+
+Authentication failures return 401. Authenticated organization-membership failures return 403.
+The API must not accept organization IDs as arbitrary client ownership selectors.
 
 ## 8. Error Handling
 

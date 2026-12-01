@@ -39,6 +39,24 @@ The organization and creator must be determined by trusted server-side context.
 9. File validation is scheduled.
 10. File status changes to VALIDATED or FAILED.
 
+The implemented version currently covers registration, presigned upload, upload
+completion, object metadata lookup, size/checksum verification, and status transitions.
+The VCF format-validation step is appended after upload verification.
+
+## 4.1 VCF-Focused MVP Workflow
+
+1. The analyst creates or selects a research case.
+2. The analyst registers a sample.
+3. The analyst registers a VCF input file.
+4. The API derives organization, sample, storage key, and upload session server-side.
+5. The client uploads the VCF directly to private object storage using a short-lived URL.
+6. The API verifies the uploaded object size and SHA-256 checksum.
+7. The file becomes `UPLOADED` after successful verification.
+8. Later VCF validation parses the file and records `VALIDATED` or `FAILED`.
+9. The future analysis stage consumes only validated VCF files.
+
+This workflow is research-only and does not perform clinical diagnosis or treatment decisions.
+
 ## 5. Planned Analysis Flow
 
 1. Analyst submits an analysis request.

@@ -108,7 +108,7 @@ Do not expose database stack traces or internal implementation details.
 
 ## 9. API Documentation
 
-OpenAPI/Swagger documentation is planned.
+OpenAPI/Swagger documentation is part of the API contract.
 
 It should describe:
 
@@ -119,6 +119,17 @@ It should describe:
 - Error responses.
 - Pagination.
 - Authorization behavior.
+
+Frontend integration should use:
+
+- The versioned `/api/v1` base URL.
+- DTO-shaped JSON request and response types.
+- Cursor values as opaque strings.
+- Server-generated organization and ownership context.
+- Short-lived upload URLs returned separately from input-file metadata.
+- The exact `requiredHeaders` supplied by the upload-URL response.
+
+The frontend must not infer tenant ownership from route or form fields.
 
 ## 10. Compatibility
 

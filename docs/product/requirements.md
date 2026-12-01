@@ -6,6 +6,36 @@ This document defines the functional and non-functional requirements for OncoTra
 
 Requirements are delivered incrementally. A requirement marked Planned must not be considered implemented until its acceptance criteria are satisfied.
 
+## 1.1 MVP Baseline
+
+The MVP is a VCF-focused research workflow:
+
+1. A signed-in user belongs to an organization.
+2. The user creates a research case.
+3. The user registers a sample inside the case.
+4. The user registers a VCF input file.
+5. The API issues a short-lived private-storage upload authorization.
+6. The uploaded file is verified against its expected size and SHA-256 checksum.
+7. The file and upload session retain traceable lifecycle status.
+
+The MVP is complete only when implemented APIs, persistence, storage, verification,
+tenant isolation, and automated tests agree.
+
+## 1.2 MVP Non-Goals
+
+The MVP does not include:
+
+- Clinical diagnosis or treatment recommendations.
+- Patient-care or clinical-decision workflows.
+- Real-patient or regulated clinical-data processing.
+- Clinical-grade or regulatory certification.
+- Variant annotation or clinical interpretation.
+- Scientific evidence retrieval or AI-assisted evidence conclusions.
+- Analysis-job execution or queue infrastructure.
+- Research-report generation.
+- Production identity, SSO, MFA, or role management.
+- A production frontend.
+
 ## 2. Functional Requirements
 
 ### 2.1 Organization and Access
@@ -33,25 +63,25 @@ Requirements are delivered incrementally. A requirement marked Planned must not 
 
 | ID           | Requirement                                         | Priority | Status             |
 | ------------ | --------------------------------------------------- | -------- | ------------------ |
-| FR-SAMPLE-01 | Register a sample within a research case            | High     | Planned            |
+| FR-SAMPLE-01 | Register a sample within a research case            | High     | Implemented        |
 | FR-SAMPLE-02 | Associate each sample with an organization          | Critical | Schema implemented |
 | FR-SAMPLE-03 | Prevent duplicate external sample IDs within a case | High     | Schema implemented |
-| FR-SAMPLE-04 | List samples belonging to a case                    | High     | Planned            |
-| FR-SAMPLE-05 | Retrieve a sample by ID                             | Medium   | Planned            |
+| FR-SAMPLE-04 | List samples belonging to a case                    | High     | Implemented        |
+| FR-SAMPLE-05 | Retrieve a sample by ID                             | Medium   | Implemented        |
 | FR-SAMPLE-06 | Support sample status management                    | Medium   | Schema implemented |
 
 ### 2.4 Input File Management
 
 | ID         | Requirement                                            | Priority | Status             |
 | ---------- | ------------------------------------------------------ | -------- | ------------------ |
-| FR-FILE-01 | Register sequencing-file metadata                      | High     | Schema implemented |
+| FR-FILE-01 | Register sequencing-file metadata                      | High     | Implemented        |
 | FR-FILE-02 | Associate input files with samples                     | Critical | Schema implemented |
 | FR-FILE-03 | Support FASTQ, BAM, CRAM, VCF, GVCF and BED file types | High     | Schema implemented |
 | FR-FILE-04 | Record file size and SHA-256 checksum                  | High     | Schema implemented |
-| FR-FILE-05 | Store file bytes in private object storage             | Critical | Planned            |
-| FR-FILE-06 | Generate secure upload and download access             | Critical | Planned            |
-| FR-FILE-07 | Validate file integrity and format                     | High     | Planned            |
-| FR-FILE-08 | Track file upload and validation status                | High     | Schema implemented |
+| FR-FILE-05 | Store file bytes in private object storage             | Critical | Implemented locally |
+| FR-FILE-06 | Generate secure upload and download access             | Critical | Upload implemented |
+| FR-FILE-07 | Validate file integrity and format                     | High     | Integrity implemented; VCF format planned |
+| FR-FILE-08 | Track file upload and validation status                | High     | Implemented |
 
 ### 2.5 Analysis Management
 

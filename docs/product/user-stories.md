@@ -6,6 +6,20 @@ This document describes the primary user workflows and their acceptance criteria
 
 Story status reflects the current implementation stage.
 
+## 1.1 MVP Workflow
+
+The primary MVP workflow is:
+
+1. Create or retrieve a research case.
+2. Register a sample in that case.
+3. Register a VCF input file.
+4. Obtain a presigned upload URL.
+5. Upload the file directly to private object storage.
+6. Complete the upload session.
+7. Verify size and SHA-256 checksum.
+
+This workflow is research-oriented and must not imply clinical diagnosis or treatment.
+
 ## 2. Research Case Management
 
 ### US-CASE-01 — Create a Research Case
@@ -67,7 +81,7 @@ Acceptance criteria:
 - The database prevents inconsistent cross-organization relationships.
 - Successful creation returns HTTP 201.
 
-Status: Planned.
+Status: Implemented.
 
 ### US-SAMPLE-02 — List Samples in a Case
 
@@ -81,7 +95,7 @@ Acceptance criteria:
 - Results have deterministic ordering.
 - Another organization's samples are never returned.
 
-Status: Planned.
+Status: Implemented.
 
 ### US-SAMPLE-03 — Retrieve a Sample
 
@@ -93,7 +107,7 @@ Acceptance criteria:
 - A nonexistent or inaccessible sample returns HTTP 404.
 - The response does not expose storage credentials or internal secrets.
 
-Status: Planned.
+Status: Implemented.
 
 ## 4. Input File Management
 
@@ -111,7 +125,7 @@ Acceptance criteria:
 - The initial file status is REGISTERED.
 - The API does not accept arbitrary public URLs as storage locations.
 
-Status: Planned.
+Status: Implemented.
 
 ### US-FILE-02 — Upload a Sequencing File
 
@@ -126,7 +140,7 @@ Acceptance criteria:
 - Upload failures are recorded.
 - The file becomes available for validation only after successful upload.
 
-Status: Planned.
+Status: Implemented for private local MinIO storage.
 
 ### US-FILE-03 — Validate an Input File
 
@@ -141,6 +155,16 @@ Acceptance criteria:
 - Validation is repeatable and traceable.
 
 Status: Planned.
+
+For the MVP, validation specifically means that a VCF file is:
+
+- Uploaded to the authorized private-storage key.
+- Complete for the initiated upload session.
+- Equal to the expected byte size when supplied.
+- Equal to the expected SHA-256 checksum when supplied.
+- Recorded as `UPLOADED` or `FAILED` with a traceable reason.
+
+Full VCF syntax and semantic validation remains a separate planned validation step.
 
 ## 5. Analysis Workflow
 

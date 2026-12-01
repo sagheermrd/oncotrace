@@ -16,23 +16,43 @@ The project demonstrates production-oriented backend engineering using NestJS, T
 - Research case creation and retrieval.
 - Organization-scoped case listing.
 - Cursor-based pagination.
+- Sample registration, listing, retrieval, and tenant isolation.
+- Input-file metadata registration and retrieval.
+- Private MinIO object storage for local development.
+- Presigned upload URLs and upload-session verification.
+- SHA-256 and byte-size verification after upload.
 - PostgreSQL persistence with Prisma.
-- Initial automated E2E testing.
+- Automated unit and E2E test setup.
+- Development authentication guard for local and test environments.
 
 ### In Development
 
-- Sample management.
-- Input-file metadata management.
+- VCF-focused file validation and analysis workflow.
+- Stronger input-file lifecycle handling.
 
 ### Planned
 
-- Secure genomic-file storage.
 - Asynchronous analysis pipelines.
 - Variant annotation.
 - Scientific evidence retrieval.
 - AI-assisted research workflows.
 - Report generation.
 - React frontend.
+- Production authentication and role-based authorization.
+
+## Stage 0 Baseline
+
+The MVP is an organization-scoped research workflow:
+
+1. Create a research case.
+2. Register a biological sample.
+3. Upload a VCF input file through private object storage.
+4. Verify the file's size and SHA-256 checksum.
+5. Record validation status and preparation for later analysis.
+
+The MVP does not include clinical diagnosis or treatment recommendations, patient-care workflows, live evidence integration, AI-generated clinical conclusions, or report generation.
+
+Development authentication is intentionally fixed to a test user and organization. Production authentication and organization authorization are planned and must replace the development guard.
 
 ## Technology Stack
 
@@ -48,6 +68,19 @@ The project demonstrates production-oriented backend engineering using NestJS, T
 | Testing      | Vitest          |
 | HTTP testing | Supertest       |
 | Frontend     | React (planned) |
+
+## API Contract
+
+The backend exposes a versioned REST API under `/api/v1`.
+
+- JSON request and response bodies.
+- DTO validation and explicit OpenAPI response schemas.
+- Organization context derived from authenticated membership.
+- Cursor-based pagination for list resources.
+- Resource access restricted to the authenticated organization.
+- Direct browser or CLI uploads use short-lived presigned object-storage URLs.
+
+The REST contract convention is documented in `docs/style guide/api-conventions.md`.
 
 ## Prerequisites
 
@@ -152,7 +185,7 @@ Project documentation is maintained under `docs/`.
 - Technical decisions: `docs/decisions/`
 - Security: `docs/security/`
 - Testing strategy: `docs/quality/`
-- API conventions: `docs/api/`
+- API conventions: `docs/style guide/api-conventions.md`
 
 ## Development Principles
 

@@ -1,115 +1,87 @@
-# OncoTrace — Product Vision
+# OncoTrace AI — Product Vision
 
-## 1. Overview
+## 1. Product statement
 
-OncoTrace is a research-focused Genomic Evidence and Precision Medicine Platform designed to help bioinformatics analysts organize genomic research cases, manage biological samples, track sequencing input files, and explore genomic findings with supporting scientific evidence.
+OncoTrace AI is an AI-assisted genomics research and evidence platform. It helps a bioinformatics analyst organize an investigation, manage samples and genomic input files, validate and process VCF data, explore variants, inspect scientific evidence, and prepare traceable research reports.
 
-The platform aims to provide a structured, traceable workflow from research case registration through genomic analysis and evidence review.
+The product combines four capabilities:
 
-OncoTrace is being developed as a production-oriented portfolio project demonstrating modern backend engineering, domain modeling, secure data management, API design, testing, and scalable system architecture.
+1. **Research workspace:** organizations, cases, samples, files and collaboration boundaries.
+2. **Genomics workflow:** secure file ingestion, validation, processing, variants and annotation provenance.
+3. **Evidence intelligence:** curated sources, searchable evidence and traceable source passages.
+4. **AI research assistance:** natural-language questions, controlled application tools, retrieval-augmented answers and reviewable report drafts.
 
-## 2. Problem Statement
+## 2. Primary user
 
-Genomics workflows involve multiple related entities:
+The primary user is a bioinformatics analyst working on research investigations. The MVP optimizes for an analyst who needs to organize genomic inputs and move from a VCF file to inspectable research findings.
 
-- Research cases
-- Biological samples
-- Sequencing input files
-- Analysis jobs
-- Genomic variants
-- Variant annotations
-- Scientific evidence
-- Research reports
+## 3. User problem
 
-These entities need consistent relationships, traceability, and controlled access.
+Genomics research work can be fragmented across file storage, spreadsheets, analysis tools, publications and manually assembled reports. This makes it difficult to maintain a coherent link between:
 
-OncoTrace aims to provide a unified platform for managing these workflows while keeping genomic data organized and research findings reproducible.
+- the research case and its samples;
+- the original input file and its integrity;
+- the processing and annotation versions;
+- a variant observation and its scientific evidence;
+- an AI-generated summary and the sources supporting it.
 
-## 3. Target Users
+OncoTrace aims to make these relationships explicit and auditable.
 
-### Primary User: Bioinformatics Analyst
+## 4. Product promise
 
-A bioinformatics analyst needs to:
+Provide one coherent research workflow in which input data, processing history, variant findings, evidence and generated summaries remain connected and traceable.
 
-- Create and manage research cases.
-- Register biological samples.
-- Associate sequencing files with samples.
-- Track analysis progress.
-- Review detected genomic variants.
-- Explore annotations and supporting evidence.
-- Generate research reports.
+## 5. MVP workflow
 
-### Secondary Users
+1. A user is authenticated and has access to an organization.
+2. The user creates or opens a research case.
+3. The user registers a sample.
+4. The user registers a VCF file.
+5. The backend creates a short-lived authorization for direct upload to private object storage.
+6. The browser uploads the file directly to storage.
+7. The backend verifies object existence, byte size and SHA-256 checksum.
+8. An asynchronous worker validates the VCF structure.
+9. Validated VCF data becomes eligible for downstream variant processing.
 
-- Research administrators
-- Computational biologists
-- Genomics researchers
-- Laboratory data specialists
+The currently implemented workflow reaches successful upload completion and integrity verification. VCF parsing/validation and downstream analysis remain planned.
 
-## 4. Product Goals
+## 6. Product boundaries and non-goals
 
-1. Provide a structured research-case management workflow.
-2. Maintain clear relationships between organizations, cases, samples, and files.
-3. Enforce organization-level data isolation.
-4. Support reliable and traceable genomic data processing.
-5. Make analysis results reproducible and auditable.
-6. Enable evidence-based variant interpretation.
-7. Provide a maintainable and extensible architecture.
+OncoTrace is a research and portfolio project, not a clinical system.
 
-## 5. Product Scope
+Out of scope for the initial product:
 
-### Initial Scope
+- clinical diagnosis or treatment recommendations;
+- patient-care or clinical-decision workflows;
+- claims of clinical validity or regulatory certification;
+- autonomous clinical interpretation;
+- real-patient or regulated clinical-data processing in development/demo environments;
+- building a complete FASTQ alignment and variant-calling pipeline;
+- microservices before there is a demonstrated operational need.
 
-- Organization and user membership.
-- Research case management.
-- Sample registration and management.
-- Sequencing-file metadata management.
-- Tenant-aware REST APIs.
-- Automated backend testing.
+The data model may recognize multiple genomic file types, but the first end-to-end processing pipeline will focus on VCF. FASTQ, BAM, CRAM, BED and other formats should not receive full processing support merely because metadata registration accepts them.
 
-### Planned Scope
+## 7. AI principles
 
-- Secure genomic-file uploads.
-- File validation and integrity verification.
-- Asynchronous analysis jobs.
-- Pipeline execution and status tracking.
-- Variant storage and annotation.
-- Scientific evidence management.
-- Report generation.
-- Evidence search and AI-assisted retrieval.
-- Audit history and operational monitoring.
+The AI assistant is a research aid, not an authority.
 
-## 6. Non-Goals
+- Answers should be grounded in authorized case data and curated evidence.
+- Citations must point to inspectable sources and passages.
+- The system must distinguish source facts from generated synthesis.
+- It must express uncertainty and abstain when evidence is insufficient.
+- It must not diagnose, recommend treatment or imply clinical validity.
+- Tool access must be allowlisted, schema-validated and authorization-checked.
+- The model must never receive unrestricted SQL or arbitrary internal service access.
+- Retrieval must enforce organization and case boundaries.
+- Prompt injection in documents and retrieved content must be treated as untrusted input.
+- Human review is required before a report is finalized.
 
-OncoTrace is initially a research and portfolio platform.
+## 8. Success criteria
 
-It is not intended to:
+The product is successful as an MVP when a reviewer can create a case, register a sample, upload a VCF to private storage, verify its integrity, validate it asynchronously and inspect the resulting status.
 
-- Diagnose patients.
-- Recommend clinical treatment.
-- Replace clinical decision-making.
-- Claim regulatory approval or clinical validation.
-- Process real patient data without appropriate security, governance, and compliance controls.
+The research platform milestone adds variant exploration, versioned annotations and curated evidence.
 
-## 7. Product Principles
+The AI milestone adds evaluated, citation-backed research assistance with tenant isolation and controlled tools.
 
-- Security and tenant isolation by design.
-- Explicit domain relationships.
-- Reproducible processing.
-- Traceable data changes.
-- API contracts that are predictable.
-- Incremental delivery with automated testing.
-- Clear separation between research functionality and clinical claims.
-
-## 8. Success Criteria
-
-The project will be considered successful when it demonstrates:
-
-- Complete research-case and sample workflows.
-- Secure file metadata and upload workflows.
-- Reliable asynchronous processing.
-- Variant and evidence management.
-- Automated testing across critical workflows.
-- Documented architecture and technical decisions.
-- A usable frontend for the primary workflow.
-- Reproducible local development and deployment.
+The final portfolio demonstration should show the complete workflow and make the distinction between implemented, simulated and planned capabilities explicit.

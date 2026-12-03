@@ -1,239 +1,177 @@
-# OncoTrace — Architecture Overview
+# OncoTrace AI — Architecture Overview
 
-## 1. Architectural Goals
+## 1. Architectural goals
 
-The architecture is designed to support a modular, secure, and extensible genomics research platform.
-
-Primary goals:
-
-- Clear separation of domain responsibilities.
+- Clear domain boundaries in a maintainable modular monolith.
 - Organization-level tenant isolation.
-- Predictable REST API contracts.
-- Reliable relational data management.
-- Asynchronous processing for long-running genomic workflows.
-- Reproducible analysis and evidence provenance.
-- Automated testing and maintainable code.
+- Predictable REST/OpenAPI contracts.
+- Reliable relational persistence.
+- Private genomic object storage.
+- Asynchronous execution for long-running work.
+- Reproducible genomics processing and evidence provenance.
+- Controlled, evaluated AI assistance.
+- Automated testing and operational observability.
 
-## 2. Technology Stack
+## 2. Architecture decisions
 
-| Layer          | Technology                          | Purpose                      |
-| -------------- | ----------------------------------- | ---------------------------- |
-| Backend        | NestJS                              | Application framework        |
-| Language       | TypeScript                          | Type safety                  |
-| Runtime        | Node.js                             | Server runtime               |
-| Database       | PostgreSQL                          | Relational persistence       |
-| ORM            | Prisma 7                            | Data access and migrations   |
-| API            | REST                                | Resource-oriented interface  |
-| Validation     | class-validator / class-transformer | Request validation           |
-| Testing        | Vitest                              | Unit and E2E testing         |
-| Frontend       | React + TypeScript                  | Planned user interface       |
-| Object storage | S3-compatible storage / MinIO       | Genomic file storage         |
-| Queue          | To be selected                      | Planned asynchronous jobs    |
+| Concern                 | Decision                                         | Status      |
+| ----------------------- | ------------------------------------------------ | ----------- |
+| Backend application     | NestJS modular monolith                          | Implemented |
+| Language/runtime        | TypeScript / Node.js                             | Implemented |
+| API                     | REST, `/api/v1`                                  | Implemented |
+| API documentation       | Swagger/OpenAPI                                  | Implemented |
+| Database                | PostgreSQL                                       | Implemented |
+| ORM/migrations          | Prisma 7                                         | Implemented |
+| Request validation      | class-validator / class-transformer              | Implemented |
+| Tests                   | Vitest and Supertest                             | Implemented |
+| Object storage          | S3-compatible private storage                    | Implemented |
+| Local object storage    | MinIO                                            | Implemented |
+| Frontend                | Next.js App Router                               | Planned     |
+| Server-state management | TanStack Query                                   | Planned     |
+| Queue                   | Redis + BullMQ                                   | Proposed    |
+| Worker runtime          | Separate worker bootstrap sharing domain modules | Planned     |
+| Job consistency         | PostgreSQL transactional outbox                  | Planned     |
+| Vector retrieval        | PostgreSQL + pgvector initially                  | Proposed    |
+| LLM integration         | Provider-agnostic adapter and controlled tools   | Planned     |
 
-## 3. Architectural Style
+Do not introduce microservices at this stage. The API and workers may run as separate processes while sharing one codebase and domain modules.
 
-The backend uses a modular monolithic architecture.
-
-Each business domain is organized into a NestJS module with its own controller, service, and DTOs.
-
-Initial modules:
-
-- Auth
-- Prisma
-- Cases
-- Samples
-- Input Files
-- Storage
-
-Planned modules:
-
-- Analysis Jobs
-- Variants
-- Annotations
-- Evidence
-- Reports
-- Audit
-
-A modular monolith is preferred initially because it provides clear domain boundaries without the operational complexity of distributed microservices.
-
-Modules should communicate through explicit service interfaces rather than directly accessing each other's internal implementation.
-
-## 4. High-Level Architecture
+## 3. High-level architecture
 
 ```mermaid
-flowchart TD
-    Client[React Client]
+flowchart TB
+    Browser[Next.js browser application]
     API[NestJS REST API]
-    Auth[Authentication and Authorization]
-    Cases[Cases Module]
-    Samples[Samples Module]
-    Files[Input Files Module]
-    Prisma[Prisma Data Access]
+    Auth[Identity and authorization boundary]
+    Domain[Domain modules]
     DB[(PostgreSQL)]
-    Storage[(Private Object Storage)]
-    Queue[Job Queue]
-    Worker[Analysis Workers]
+    Storage[(Private S3 / MinIO)]
+    Outbox[Transactional outbox]
+    Redis[(Redis / BullMQ)]
+    Worker[Separate worker process]
+    AI[AI orchestration and retrieval]
+    LLM[LLM and embedding provider]
 
-    Client --> API
+    Browser --> API
     API --> Auth
-    API --> Cases
-    API --> Samples
-    API --> Files
-    Cases --> Prisma
-    Samples --> Prisma
-    Files --> Prisma
-    Prisma --> DB
-    Files --> Storage
-    Files --> Queue
-    Queue --> Worker
+    Auth --> Domain
+    Domain --> DB
+    Domain --> Storage
+    Domain --> Outbox
+    Outbox --> Redis
+    Redis --> Worker
     Worker --> DB
     Worker --> Storage
+    AI --> DB
+    AI --> LLM
+    API --> AI
 ```
 
-The diagram includes planned components. The queue, workers, object storage, and React client are not all implemented at the current stage.
+Solid components in the diagram represent current or selected architecture; Redis/BullMQ, workers, Next.js and AI integration are planned until implemented.
 
-## 5. Backend Module Responsibilities
+## 4. Backend module boundaries
 
-### Auth Module
+Existing modules include authentication/development context, Prisma, cases, samples, input files and storage.
 
-Responsibilities:
+Target domain modules:
 
-- Identify the authenticated user.
-- Resolve organization membership.
-- Enforce authorization policies.
-- Provide organization context to application services.
+- `organizations` and `memberships`: tenant and membership concepts.
+- `cases`: research-case lifecycle.
+- `samples`: sample registration and access.
+- `input-files`: metadata and upload lifecycle.
+- `storage`: provider abstraction and object operations.
+- `validation`: validation attempts, validators and results.
+- `analysis-jobs`: durable processing jobs and orchestration.
+- `variants`: variant identity and case/sample observations.
+- `annotations`: versioned annotation results.
+- `evidence`: curated evidence and source links.
+- `documents`: source document ingestion and chunks.
+- `ai`: provider adapters, retrieval, tools, assistant orchestration and evaluation.
+- `reports`: draft/final report lifecycle.
+- `audit`: security- and workflow-relevant events.
+- `outbox`: reliable dispatch of committed domain events.
 
-The current development guard is for local development and testing only. It supplies a fixed
-development user and organization and is disabled outside `NODE_ENV=development`.
+The target module list is a design direction, not a claim that those folders currently exist.
 
-Production authentication must:
+Modules should communicate through explicit application interfaces. Avoid direct cross-module database access where it would create hidden coupling. Shared infrastructure should not become a dumping ground for domain logic.
 
-- Authenticate the user from a verified identity provider or bearer token.
-- Resolve organization memberships from persistent identity.
-- Reject unauthenticated and unauthorized requests.
-- Derive organization and user context server-side.
-- Apply role checks where a write or administrative operation requires them.
+## 5. Worker architecture
 
-The development guard must not be used as production authorization.
+The HTTP API should not perform long-running VCF parsing or analysis inline.
 
-### Cases Module
+The API validates authorization and request parameters, persists a job and an outbox event in one database transaction. An outbox dispatcher publishes the event to BullMQ. A separate worker fetches the relevant object from private storage, processes it and persists results.
 
-Responsibilities:
+Queue messages should contain identifiers such as `organizationId`, `inputFileId`, `jobId` and `attemptId`, not file bytes or raw genomic content.
 
-- Create research cases.
-- List cases.
-- Retrieve case details.
-- Enforce organization ownership.
+Handlers must be idempotent because queue delivery may be repeated. Concurrency, timeouts, file-size limits and retries must be bounded.
 
-### Samples Module
+## 6. Data ownership and tenant isolation
 
-Responsibilities:
+Organization-owned records carry an organization relationship. Organization context must be derived from verified server-side identity and membership, not trusted from arbitrary client-supplied organization IDs.
 
-- Register samples within research cases.
-- List samples.
-- Retrieve sample details.
-- Enforce case and organization ownership.
+Authorization checks and database constraints are complementary:
 
-### Input Files Module
+- Application checks decide whether the current actor may perform an operation.
+- Composite foreign keys and unique constraints prevent inconsistent relationships.
+- Background workers must verify that the persisted job and referenced records belong together.
+- AI retrieval and tools must enforce the same organization/case boundaries.
 
-Responsibilities:
+The current development authentication guard is only for local development and tests. It must not be enabled in production. Production authentication must validate an external identity/session and resolve organization membership server-side.
 
-- Register file metadata.
-- Manage file lifecycle state.
-- Coordinate secure file storage.
-- Initiate validation workflows.
+## 7. API conventions
 
-Current implementation includes metadata registration, presigned uploads, upload-session
-lifecycle state, private-storage access, and server-side size/checksum verification.
-Full VCF format validation is planned.
-
-### Storage Module
-
-Responsibilities:
-
-- Configure an S3-compatible client.
-- Generate presigned PUT URLs.
-- Read authoritative object metadata.
-- Delete objects if cleanup is implemented.
-
-MinIO is used for local development. The storage interface remains provider-independent
-for later transition to managed S3-compatible object storage.
-
-### Prisma Module
-
-Responsibilities:
-
-- Provide database access.
-- Manage Prisma client lifecycle.
-- Centralize database connectivity.
-
-## 6. Data Ownership and Tenant Isolation
-
-Organization-owned data is associated with an organization.
-
-The application derives organization context from authenticated membership rather than trusting organization IDs supplied by clients.
-
-Database relationships also enforce consistency:
-
-- Sample references ResearchCase through organizationId and caseId.
-- InputFile references Sample through organizationId and sampleId.
-
-Application authorization and database integrity are complementary controls.
-
-## 7. API Conventions
-
-- Prefix: `/api/v1`
+- Prefix: `/api/v1`.
 - JSON request and response bodies.
 - Resource-oriented REST endpoints.
-- DTO-based validation.
-- Consistent HTTP status codes.
-- Cursor-based pagination for collections.
-- Organization context derived from authentication.
-- OpenAPI/Swagger documentation for DTOs and endpoints.
+- DTO-based request validation.
+- Consistent HTTP status codes and error shapes.
+- Cursor-based pagination for collections where appropriate.
+- OpenAPI/Swagger as the API contract source.
+- Frontend types generated from OpenAPI; do not share Prisma entities or NestJS DTO classes directly with the browser.
+- Do not accept organization IDs as arbitrary ownership selectors.
 
-The frontend contract should be consumed through generated or reviewed TypeScript API types,
-not by sharing backend classes or database entities. JSON remains the transport format.
+## 8. Frontend architecture
 
-Authentication failures return 401. Authenticated organization-membership failures return 403.
-The API must not accept organization IDs as arbitrary client ownership selectors.
+The planned frontend uses Next.js App Router, React and TypeScript.
 
-## 8. Error Handling
+Feature-oriented organization is preferred:
 
-Use consistent HTTP semantics:
+- `features/cases`
+- `features/samples`
+- `features/input-files`
+- `features/variants`
+- `features/evidence`
+- `features/ai-research`
+- `features/reports`
 
-- 400: Invalid request.
-- 401: Authentication required.
-- 403: Authenticated but insufficient permission.
-- 404: Resource does not exist or is not accessible within the organization.
-- 409: Resource conflicts with an existing constraint.
-- 500: Unexpected server error.
+Use TanStack Query for server state, React Hook Form and Zod for forms, and generated API types. Keep authentication/session design explicit; do not place long-lived secrets in browser storage.
 
-Do not expose raw database errors, stack traces, secrets, or internal storage paths to clients.
+## 9. AI architecture boundary
 
-## 9. Long-Running Workflows
+The AI layer is an application capability, not a direct database interface.
 
-Genomic processing must not run inside ordinary HTTP request lifecycles.
+- The model receives only context selected by authorized application services.
+- Tool calls are allowlisted and schema-validated.
+- Retrieval filters by organization and permitted case scope.
+- Retrieved documents are untrusted content.
+- Answers include source references and distinguish evidence from synthesis.
+- Model, prompt, embedding and retrieval versions are recorded.
+- Evaluation covers citation support, relevance, abstention and cross-tenant isolation.
 
-The planned workflow is:
+The assistant must not execute arbitrary SQL or make clinical decisions.
 
-1. API validates a job request.
-2. Job metadata is persisted.
-3. Work is published to a queue.
-4. A worker claims the job.
-5. Processing takes place outside the API process.
-6. Results and job status are persisted.
-7. The client retrieves status and results.
+## 10. Reliability and consistency
 
-Job execution must eventually support retry policies, idempotency, and failure recovery.
+PostgreSQL is the source of truth for domain state and job lifecycle. Redis is a delivery/execution mechanism, not the authoritative record.
 
-## 10. Future Architecture Evolution
+PostgreSQL transactions cannot atomically commit object-storage operations or Redis queue publication. Use explicit state transitions, idempotent operations, an outbox for queue dispatch and reconciliation/cleanup processes for external side effects.
 
-The modular monolith may evolve into independently deployed services only when justified by:
+## 11. Security and data handling
 
-- Independent scaling requirements.
-- Team ownership boundaries.
-- Deployment independence.
-- Resource isolation.
-- Operational requirements.
-
-Microservices are not an initial requirement.
+- Keep genomic objects private.
+- Use short-lived presigned URLs.
+- Never log raw genomic contents or secrets.
+- Apply upload size, type, checksum and decompression limits.
+- Keep development credentials out of version control.
+- Use synthetic data for public demos.
+- Audit important access and workflow operations.

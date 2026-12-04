@@ -21,7 +21,8 @@ import { CasesService } from './cases.service.js';
 import * as devAuthGuard from '../auth/dev-auth.guard.js';
 import { CreateCaseDto } from './dto/create-case.dto.js';
 import { ListCaseQueryDto } from './dto/list-cases-query.dto.js';
-
+import { CaseResponseDto } from './dto/case-response.dto.js';
+import { PaginatedCasesResponseDto } from './dto/paginated-cases-response.dto.js';
 @Controller('cases')
 @ApiTags('Cases')
 @UseGuards(devAuthGuard.DevAuthGuard)
@@ -36,16 +37,7 @@ export class CasesController {
   })
   @ApiCreatedResponse({
     description: 'The created case.',
-    schema: {
-      example: {
-        id: '11111111-1111-4111-8111-111111111111',
-        name: 'Research Case 1',
-        description: 'Description of Research Case 1',
-        externalReference: 'EXT-REF-001',
-        createdAt: '2026-10-20T10:00:00.000Z',
-        updatedAt: '2026-10-20T10:00:00.000Z',
-      },
-    },
+    type: CaseResponseDto,
   })
   @ApiBadRequestResponse({
     description:
@@ -70,25 +62,7 @@ export class CasesController {
   })
   @ApiOkResponse({
     description: 'Paginated list of cases.',
-    schema: {
-      example: {
-        items: [
-          {
-            id: '11111111-1111-4111-8111-111111111111',
-            name: 'Research Case 1',
-            description: 'Description of Research Case 1',
-            externalReference: 'EXT-REF-001',
-            createdAt: '2026-10-20T10:00:00.000Z',
-            updatedAt: '2026-10-20T10:00:00.000Z',
-          },
-        ],
-        pageInfo: {
-          limit: 20,
-          hasNextPage: false,
-          nextCursor: null,
-        },
-      },
-    },
+    type: PaginatedCasesResponseDto,
   })
   @ApiBadRequestResponse({
     description:
@@ -109,16 +83,7 @@ export class CasesController {
   })
   @ApiOkResponse({
     description: 'The requested case.',
-    schema: {
-      example: {
-        id: '11111111-1111-4111-8111-111111111111',
-        name: 'Research Case 1',
-        description: 'Description of Research Case 1',
-        externalReference: 'EXT-REF-001',
-        createdAt: '2026-10-20T10:00:00.000Z',
-        updatedAt: '2026-10-20T10:00:00.000Z',
-      },
-    },
+    type: CaseResponseDto,
   })
   @ApiNotFoundResponse({
     description:

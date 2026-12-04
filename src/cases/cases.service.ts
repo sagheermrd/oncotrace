@@ -50,7 +50,7 @@ function decodeCursor(cursor: string): CaseCursor {
 
 @Injectable()
 export class CasesService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   private async assertMembership(user: AuthenticatedUser) {
     const membership = await this.prisma.membership.findUnique({
@@ -85,8 +85,9 @@ export class CasesService {
           name: true,
           description: true,
           externalReference: true,
-          organizationId: true,
-          createdByUserId: true,
+          status: true,
+          createdAt: true,
+          updatedAt: true,
         },
       });
       return newCase;
@@ -142,9 +143,9 @@ export class CasesService {
         nextCursor:
           hasNextPage && lastItem
             ? encodeCursor({
-              createdAt: lastItem.createdAt.toISOString(),
-              id: lastItem.id,
-            })
+                createdAt: lastItem.createdAt.toISOString(),
+                id: lastItem.id,
+              })
             : null,
       },
     };

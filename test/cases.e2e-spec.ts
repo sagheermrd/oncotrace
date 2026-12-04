@@ -84,12 +84,23 @@ describe('Cases API (e2e)', () => {
     return request(app.getHttpServer()).post('/api/v1/cases').send(body);
   }
 
-  it('creates a case and returns 201', async () => {
+  it('creates a case and returns the public case response', async () => {
     const response = await createCase('BRCA1 research case');
 
     expect(response.status).toBe(201);
-    expect(response.body.id).toBeDefined();
-    expect(response.body.name).toBe('BRCA1 research case');
+
+    expect(response.body).toMatchObject({
+      id: expect.any(String),
+      name: 'BRCA1 research case',
+      description: null,
+      externalReference: null,
+      status: 'ACTIVE',
+      createdAt: expect.any(String),
+      updatedAt: expect.any(String),
+    });
+
+    expect(response.body).not.toHaveProperty('organizationId');
+    expect(response.body).not.toHaveProperty('createdByUserId');
 
     const persisted = await prisma.researchCase.findUnique({
       where: { id: response.body.id },

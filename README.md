@@ -39,6 +39,7 @@ The following capabilities have been implemented and confirmed during developmen
 - Upload-session lifecycle and completion endpoint.
 - Server-side object metadata, byte-size and SHA-256 checksum verification.
 - Vitest unit and E2E testing foundation.
+- Next.js frontend. (Foundation in place with case list integration)
 
 The latest implementation checkpoint confirmed in development was 49 passing tests across case, sample, input-file and case-service test suites. Re-run the suite locally before relying on that result.
 
@@ -52,7 +53,6 @@ The latest implementation checkpoint confirmed in development was 49 passing tes
 - Curated scientific evidence and document retrieval.
 - AI-assisted research with controlled application tools and citation-backed answers.
 - Human-reviewed research reports.
-- Next.js frontend.
 - Production authentication, authorization, observability and deployment.
 
 ## Architecture at a glance

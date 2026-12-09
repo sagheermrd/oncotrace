@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { apiClient } from '@/lib/api/client';
 
@@ -9,7 +9,8 @@ export type CasesQueryParams = {
 
 export function useCases(params: CasesQueryParams = {}) {
   return useQuery({
-    queryKey: ['cases', params],
+    queryKey: ['cases', params.limit ?? 20, params.cursor ?? null],
+
     queryFn: async () => {
       const { data, error, response } = await apiClient.GET('/api/v1/cases', {
         params: {
@@ -30,5 +31,8 @@ export function useCases(params: CasesQueryParams = {}) {
 
       return data;
     },
+
+    // Keep the previous page visible while the next page loads.
+    placeholderData: keepPreviousData,
   });
 }

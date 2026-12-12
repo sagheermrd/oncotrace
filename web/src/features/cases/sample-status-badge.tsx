@@ -1,13 +1,32 @@
-import { Badge } from "@/components/ui/badge";
-import type { ResearchSample } from "./types";
+import { Badge } from '@/components/ui/badge';
 
-export function SampleStatusBadge({ status }: { status: ResearchSample['status'] }) {
+type SampleStatus = 'REGISTERED' | 'READY' | 'ARCHIVED';
+
+export function SampleStatusBadge({
+  status,
+}: {
+  status: SampleStatus;
+}) {
   switch (status) {
-    case "PROCESSING":
-      return <Badge className="border-amber-200 bg-amber-50 text-amber-800">Processing</Badge>;
-    case "COMPLETED":
-      return <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">Completed</Badge>;
-    default:
-      return <Badge variant="secondary">Registered</Badge>;
+    case 'REGISTERED':
+      return (
+        <Badge variant="secondary">
+          Registered
+        </Badge>
+      );
+
+    case 'READY':
+      return (
+        <Badge className="border-emerald-200 bg-emerald-50 text-emerald-800">
+          Ready
+        </Badge>
+      );
+
+    case 'ARCHIVED':
+      return (
+        <Badge variant="outline">
+          Archived
+        </Badge>
+      );
   }
 }

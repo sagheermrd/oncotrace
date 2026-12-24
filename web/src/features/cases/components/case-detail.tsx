@@ -21,6 +21,7 @@ import { CaseStatusBadge } from '@/features/cases/case-status-badge';
 import { SampleStatusBadge } from '@/features/cases/sample-status-badge';
 import { useCase } from '@/features/cases/api/use-case';
 import { useCaseSamples } from '@/features/cases/api/use-case-samples';
+import { CreateSampleForm } from '@/features/cases/components/create-sample-form';
 
 type CaseDetailProps = {
   caseId: string;
@@ -212,6 +213,8 @@ export function CaseDetail({ caseId }: CaseDetailProps) {
           </div>
         </CardContent>
       </Card>
+
+      <CreateSampleForm caseId={caseId} />
 
       <section>
         <div className="mb-4">

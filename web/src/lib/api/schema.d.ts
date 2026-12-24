@@ -309,7 +309,33 @@ export interface components {
              */
             sampleType: string;
         };
-        CreateInputFileDto: Record<string, never>;
+        /**
+         * @description Type of genomic input file.
+         * @enum {string}
+         */
+        InputFileType: "FASTQ" | "BAM" | "CRAM" | "VCF" | "GVCF" | "BED" | "OTHER";
+        CreateInputFileDto: {
+            /**
+             * @description Original name of the sequencing or genomic file.
+             * @example sample-001.vcf
+             */
+            fileName: string;
+            /**
+             * @description Type of genomic input file.
+             * @example VCF
+             */
+            fileType: components["schemas"]["InputFileType"];
+            /**
+             * @description Expected file size in bytes, represented as a string.
+             * @example 1048576
+             */
+            expectedSizeBytes?: string;
+            /**
+             * @description Expected SHA-256 checksum as a 64-character hexadecimal string.
+             * @example aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+             */
+            expectedChecksumSha256?: string;
+        };
         CreateUploadUrlDto: {
             /** @example application/octet-stream */
             contentType?: string;

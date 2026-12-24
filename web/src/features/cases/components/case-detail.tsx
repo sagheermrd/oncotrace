@@ -261,9 +261,10 @@ export function CaseDetail({ caseId }: CaseDetailProps) {
             <>
               <div className="divide-y divide-border">
                 {samples.map((sample) => (
-                  <div
+                  <Link
                     key={sample.id}
-                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    href={`/cases/${caseId}/samples/${sample.id}`}
+                    className="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex items-center gap-3">
                       <div className="flex size-9 items-center justify-center rounded-lg bg-secondary text-primary">
@@ -281,7 +282,7 @@ export function CaseDetail({ caseId }: CaseDetailProps) {
                     </div>
 
                     <SampleStatusBadge status={sample.status} />
-                  </div>
+                  </Link>
                 ))}
               </div>
 

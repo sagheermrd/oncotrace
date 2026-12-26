@@ -1,22 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  ArrowLeft,
-  CalendarDays,
-  File,
-  FlaskConical,
-} from 'lucide-react';
+import { ArrowLeft, CalendarDays, File, FlaskConical } from 'lucide-react';
 
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { SampleStatusBadge } from '@/features/cases/sample-status-badge';
 import { useSample } from '@/features/samples/api/use-sample';
+import { CreateInputFileForm } from '@/features/input-files/components/create-input-file-form';
+import { InputFileUpload } from '@/features/input-files/components/input-file-upload';
 
 type SampleDetailProps = {
   caseId: string;
@@ -74,17 +66,10 @@ function FileStatusBadge({
     FAILED: 'destructive',
   } as const;
 
-  return (
-    <Badge variant={variants[status]}>
-      {status.replace('_', ' ')}
-    </Badge>
-  );
+  return <Badge variant={variants[status]}>{status.replace('_', ' ')}</Badge>;
 }
 
-export function SampleDetail({
-  caseId,
-  sampleId,
-}: SampleDetailProps) {
+export function SampleDetail({ caseId, sampleId }: SampleDetailProps) {
   const sampleQuery = useSample({ caseId, sampleId });
 
   if (sampleQuery.isPending) {
@@ -160,9 +145,7 @@ export function SampleDetail({
           <CardContent className="flex items-center justify-between p-5">
             <div>
               <p className="text-xs text-muted-foreground">Sample type</p>
-              <p className="mt-2 text-lg font-semibold">
-                {sample.sampleType}
-              </p>
+              <p className="mt-2 text-lg font-semibold">{sample.sampleType}</p>
             </div>
             <FlaskConical className="text-primary" size={22} />
           </CardContent>
@@ -172,9 +155,7 @@ export function SampleDetail({
           <CardContent className="flex items-center justify-between p-5">
             <div>
               <p className="text-xs text-muted-foreground">Input files</p>
-              <p className="mt-2 text-lg font-semibold">
-                {inputFiles.length}
-              </p>
+              <p className="mt-2 text-lg font-semibold">{inputFiles.length}</p>
             </div>
             <File className="text-primary" size={22} />
           </CardContent>
@@ -216,20 +197,23 @@ export function SampleDetail({
       </Card>
 
       <section>
+        <div className="mb-6">
+          <h3 className="mb-3 text-sm font-semibold">
+            Register input-file metadata
+          </h3>
+
+          <CreateInputFileForm caseId={caseId} sampleId={sampleId} />
+        </div>
         <div className="mb-4">
           <h2 className="text-base font-semibold">Input files</h2>
           <p className="mt-1 text-xs text-muted-foreground">
             Genomic files registered for this sample.
           </p>
         </div>
-
         <Card>
           {inputFiles.length === 0 ? (
             <CardContent className="p-8 text-center">
-              <File
-                className="mx-auto text-muted-foreground"
-                size={25}
-              />
+              <File className="mx-auto text-muted-foreground" size={25} />
               <p className="mt-3 text-sm font-medium">
                 No input files registered
               </p>
@@ -266,6 +250,14 @@ export function SampleDetail({
                       {formatDate(inputFile.createdAt)}
                     </span>
                   </div>
+                  <InputFileUpload
+                    caseId={caseId}
+                    sampleId={sampleId}
+                    inputFileId={inputFile.id}
+                    fileName={inputFile.fileName}
+                    expectedSizeBytes={inputFile.expectedSizeBytes}
+                    status={inputFile.status}
+                  />
                 </div>
               ))}
             </div>

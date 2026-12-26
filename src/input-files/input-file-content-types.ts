@@ -4,8 +4,8 @@ const CONTENT_TYPES: Record<InputFileType, readonly string[]> = {
   FASTQ: ['application/gzip', 'application/octet-stream', 'text/plain'],
   BAM: ['application/octet-stream'],
   CRAM: ['application/octet-stream'],
-  VCF: ['application/octet-stream', 'text/plain', 'application/gzip'],
-  GVCF: ['application/octet-stream', 'text/plain', 'application/gzip'],
+  VCF: ['application/octet-stream', 'text/plain', 'application/gzip', 'text/vcf'],
+  GVCF: ['application/octet-stream', 'text/plain', 'application/gzip', 'text/vcf'],
   BED: ['application/octet-stream', 'text/plain', 'application/gzip'],
   OTHER: ['application/octet-stream'],
 };

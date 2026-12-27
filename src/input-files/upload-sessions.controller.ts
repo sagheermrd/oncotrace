@@ -88,4 +88,32 @@ export class UploadSessionsController {
       request.user,
     );
   }
+
+  @Post(':inputFileId/reconcile')
+  @ApiOperation({
+    summary: 'Reconcile an interrupted input file upload',
+    description:
+      'Finds the latest active upload session and verifies the object in storage. Safe to retry.',
+  })
+  @ApiParam({
+    name: 'inputFileId',
+    description: 'Input file UUID',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Upload reconciled and verified',
+    type: CompleteUploadResponseDto,
+  })
+  @ApiResponse({ status: 403, description: 'Organization membership required' })
+  @ApiResponse({ status: 404, description: 'Input file not found' })
+  @ApiResponse({
+    status: 409,
+    description: 'No active upload session or upload cannot be reconciled',
+  })
+  async reconcileUpload(
+    @Param('inputFileId') inputFileId: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<CompleteUploadResponseDto> {
+    return this.inputFilesService.reconcileUpload(inputFileId, request.user);
+  }
 }

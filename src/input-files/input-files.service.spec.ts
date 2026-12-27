@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
   InputFileStatus,
@@ -12,7 +12,7 @@ import { OBJECT_STORAGE } from '../storage/storage.constants.js';
 import type { ObjectStorage } from '../storage/interfaces/object-storage.interface.js';
 import storageConfig from '../config/storage.config.js';
 
-describe('InputFilesService completeUpload', () => {
+describe('InputFilesService', () => {
   let service: InputFilesService;
 
   const user = {
@@ -377,5 +377,136 @@ describe('InputFilesService completeUpload', () => {
         }),
       }),
     );
+  });
+
+  describe('reconcileUpload', () => {
+    it('finds the latest initiated session and delegates to completeUpload', async () => {
+      const completedResult = {
+        inputFileId,
+        uploadSessionId,
+        status: InputFileStatus.UPLOADED,
+        actualSizeBytes: '1024',
+        actualChecksumSha256: null,
+        verifiedAt: new Date(),
+      };
+      const completeSpy = vi
+        .spyOn(service, 'completeUpload')
+        .mockResolvedValue(completedResult);
+
+      await expect(
+        service.reconcileUpload(inputFileId, user),
+      ).resolves.toEqual(completedResult);
+
+      expect(prismaMock.uploadSession.findFirst).toHaveBeenCalledWith({
+        where: {
+          inputFileId,
+          organizationId: user.organizationId,
+          status: UploadSessionStatus.INITIATED,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
+      expect(completeSpy).toHaveBeenCalledWith(
+        inputFileId,
+        uploadSessionId,
+        user,
+      );
+    });
+
+    it('returns the existing completed result when the file is already uploaded', async () => {
+      const verifiedAt = new Date();
+      const completedResult = {
+        inputFileId,
+        uploadSessionId,
+        status: InputFileStatus.UPLOADED,
+        actualSizeBytes: '1024',
+        actualChecksumSha256: null,
+        verifiedAt,
+      };
+
+      prismaMock.inputFile.findFirst.mockResolvedValue({
+        ...file,
+        status: InputFileStatus.UPLOADED,
+        actualSizeBytes: 1024n,
+        actualChecksumSha256: null,
+        verifiedAt,
+      });
+      prismaMock.uploadSession.findFirst.mockResolvedValue({
+        ...session,
+        status: UploadSessionStatus.COMPLETED,
+      });
+      const completeSpy = vi
+        .spyOn(service, 'completeUpload')
+        .mockResolvedValue(completedResult);
+
+      await expect(
+        service.reconcileUpload(inputFileId, user),
+      ).resolves.toEqual(completedResult);
+
+      expect(prismaMock.uploadSession.findFirst).toHaveBeenCalledWith({
+        where: {
+          inputFileId,
+          organizationId: user.organizationId,
+          status: UploadSessionStatus.COMPLETED,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
+      expect(completeSpy).toHaveBeenCalledWith(
+        inputFileId,
+        uploadSessionId,
+        user,
+      );
+    });
+
+    it('throws ConflictException when uploading has no active session', async () => {
+      prismaMock.uploadSession.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.reconcileUpload(inputFileId, user),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(prismaMock.uploadSession.findFirst).toHaveBeenCalledWith({
+        where: {
+          inputFileId,
+          organizationId: user.organizationId,
+          status: UploadSessionStatus.INITIATED,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
+    });
+
+    it('throws ConflictException when the file is neither uploading nor uploaded', async () => {
+      prismaMock.inputFile.findFirst.mockResolvedValue({
+        ...file,
+        status: InputFileStatus.REGISTERED,
+      });
+
+      await expect(
+        service.reconcileUpload(inputFileId, user),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(prismaMock.uploadSession.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException for a file outside the organization or not found', async () => {
+      prismaMock.inputFile.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.reconcileUpload(inputFileId, user),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(prismaMock.inputFile.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: inputFileId,
+          organizationId: user.organizationId,
+        },
+      });
+      expect(prismaMock.uploadSession.findFirst).not.toHaveBeenCalled();
+    });
   });
 });

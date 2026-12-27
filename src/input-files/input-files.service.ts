@@ -16,7 +16,6 @@ import {
 import { OBJECT_STORAGE } from '../storage/storage.constants.js';
 import type { ObjectStorage } from '../storage/interfaces/object-storage.interface.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-request.js';
-import type { CompleteUploadDto } from './dto/complete-upload.dto.js';
 
 import storageConfig from '../config/storage.config.js';
 import type { ConfigType } from '@nestjs/config';
@@ -458,6 +457,58 @@ export class InputFilesService {
       actualChecksumSha256,
       verifiedAt,
     };
+  }
+
+  async reconcileUpload(inputFileId: string, user: AuthenticatedUser) {
+    await this.assertMembership(user.userId, user.organizationId);
+
+    const file = await this.prisma.inputFile.findFirst({
+      where: {
+        id: inputFileId,
+        organizationId: user.organizationId,
+      },
+    });
+
+    if (!file) {
+      throw new NotFoundException('Input file not found');
+    }
+
+    // A previous completion may have succeeded even if the browser
+    // never received the response. Return that result idempotently.
+    const expectedSessionStatus =
+      file.status === InputFileStatus.UPLOADED
+        ? UploadSessionStatus.COMPLETED
+        : file.status === InputFileStatus.UPLOADING
+          ? UploadSessionStatus.INITIATED
+          : null;
+
+    if (!expectedSessionStatus) {
+      throw new ConflictException(
+        'Input file does not have an upload that needs reconciliation',
+      );
+    }
+
+    const uploadSession = await this.prisma.uploadSession.findFirst({
+      where: {
+        inputFileId: file.id,
+        organizationId: user.organizationId,
+        status: expectedSessionStatus,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    if (!uploadSession) {
+      throw new ConflictException(
+        'No active upload session was found for this input file',
+      );
+    }
+
+    // Reuse the existing authoritative verification and completion logic.
+    // This also handles expiration, missing objects, checksum validation,
+    // and already-completed sessions.
+    return this.completeUpload(file.id, uploadSession.id, user);
   }
 
   async findAllInputFiles(

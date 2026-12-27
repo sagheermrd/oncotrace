@@ -338,12 +338,28 @@ export class InputFilesService {
     const metadata = await this.objectStorage.getObjectMetadata(
       file.storageKey,
     );
+
     if (!metadata) {
+      await this.failUpload(
+        file.id,
+        uploadSession.id,
+        user.organizationId,
+        'Uploaded object not found in storage',
+      );
+
       throw new ConflictException(
-        'Uploaded object not found in storage. It may have been deleted or the upload may not have completed successfully.',
+        'Uploaded object not found in storage. The upload may not have completed successfully.',
       );
     }
+
     if (metadata.contentLength === undefined) {
+      await this.failUpload(
+        file.id,
+        uploadSession.id,
+        user.organizationId,
+        'Storage did not return the uploaded object size',
+      );
+
       throw new ConflictException(
         'Storage did not return the uploaded object size',
       );

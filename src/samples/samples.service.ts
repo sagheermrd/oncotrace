@@ -203,8 +203,13 @@ export class SamplesService {
         fileType: file.fileType,
         expectedSizeBytes: file.expectedSizeBytes?.toString() ?? null,
         expectedChecksumSha256: file.expectedChecksumSha256,
+        actualSizeBytes: file.actualSizeBytes?.toString() ?? null,
+        actualChecksumSha256: file.actualChecksumSha256,
+        verifiedAt: file.verifiedAt,
+        failureReason: file.failureReason,
         status: file.status,
         createdAt: file.createdAt,
+        updatedAt: file.updatedAt,
       })),
     };
   }

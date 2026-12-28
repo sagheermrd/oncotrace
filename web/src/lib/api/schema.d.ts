@@ -260,12 +260,23 @@ export interface components {
             /** @enum {string} */
             fileType: "FASTQ" | "BAM" | "CRAM" | "VCF" | "GVCF" | "BED" | "OTHER";
             /**
-             * @description File size in bytes, represented as a decimal string.
+             * @description Expected file size in bytes, represented as a decimal string.
              * @example 104857600
              */
             expectedSizeBytes: string | null;
             /** @example aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa */
-            expectedChecksumSha256: Record<string, never> | null;
+            expectedChecksumSha256: string | null;
+            /**
+             * @description Verified actual file size in bytes, represented as a decimal string.
+             * @example 104857600
+             */
+            actualSizeBytes: string | null;
+            /** @example aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa */
+            actualChecksumSha256: string | null;
+            /** Format: date-time */
+            verifiedAt: string | null;
+            /** @example Uploaded file size does not match expected size. */
+            failureReason: string | null;
             /** @enum {string} */
             status: "REGISTERED" | "UPLOADING" | "UPLOADED" | "VALIDATING" | "VALIDATED" | "FAILED";
             /** Format: date-time */

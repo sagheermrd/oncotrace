@@ -12,7 +12,6 @@ import { DevAuthGuard } from '../src/auth/dev-auth.guard.js';
 import {
   ensureTestOrganizations,
   createForeignCase,
-  TEST_ORG_ID,
   OTHER_ORG_ID,
 } from './fixtures/test-data.js';
 

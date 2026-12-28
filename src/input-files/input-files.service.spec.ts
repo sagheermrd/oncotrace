@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { InputFilesService } from './input-files.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OBJECT_STORAGE } from '../storage/storage.constants.js';
-import type { ObjectStorage } from '../storage/interfaces/object-storage.interface.js';
 import storageConfig from '../config/storage.config.js';
 
 describe('InputFilesService', () => {
@@ -393,9 +392,9 @@ describe('InputFilesService', () => {
         .spyOn(service, 'completeUpload')
         .mockResolvedValue(completedResult);
 
-      await expect(
-        service.reconcileUpload(inputFileId, user),
-      ).resolves.toEqual(completedResult);
+      await expect(service.reconcileUpload(inputFileId, user)).resolves.toEqual(
+        completedResult,
+      );
 
       expect(prismaMock.uploadSession.findFirst).toHaveBeenCalledWith({
         where: {
@@ -440,9 +439,9 @@ describe('InputFilesService', () => {
         .spyOn(service, 'completeUpload')
         .mockResolvedValue(completedResult);
 
-      await expect(
-        service.reconcileUpload(inputFileId, user),
-      ).resolves.toEqual(completedResult);
+      await expect(service.reconcileUpload(inputFileId, user)).resolves.toEqual(
+        completedResult,
+      );
 
       expect(prismaMock.uploadSession.findFirst).toHaveBeenCalledWith({
         where: {

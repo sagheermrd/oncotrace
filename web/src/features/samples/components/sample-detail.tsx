@@ -9,6 +9,7 @@ import { SampleStatusBadge } from '@/features/cases/sample-status-badge';
 import { useSample } from '@/features/samples/api/use-sample';
 import { CreateInputFileForm } from '@/features/input-files/components/create-input-file-form';
 import { InputFileUpload } from '@/features/input-files/components/input-file-upload';
+import { InputFileMetadata } from '@/features/input-files/components/input-file-metadata';
 
 type SampleDetailProps = {
   caseId: string;
@@ -224,32 +225,34 @@ export function SampleDetail({ caseId, sampleId }: SampleDetailProps) {
           ) : (
             <div className="divide-y divide-border">
               {inputFiles.map((inputFile) => (
-                <div
-                  key={inputFile.id}
-                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
-                      <File size={17} />
+                <article key={inputFile.id} className="space-y-3 p-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
+                        <File size={17} />
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {inputFile.fileName}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {inputFile.fileType} ·{' '}
+                          {formatFileSize(inputFile.expectedSizeBytes)}
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {inputFile.fileName}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {inputFile.fileType} ·{' '}
-                        {formatFileSize(inputFile.expectedSizeBytes)}
-                      </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <FileStatusBadge status={inputFile.status} />
+                      <span className="text-xs text-muted-foreground">
+                        Registered {formatDate(inputFile.createdAt)}
+                      </span>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3">
-                    <FileStatusBadge status={inputFile.status} />
-                    <span className="text-xs text-muted-foreground">
-                      {formatDate(inputFile.createdAt)}
-                    </span>
-                  </div>
+                  <InputFileMetadata inputFile={inputFile} />
+
                   <InputFileUpload
                     caseId={caseId}
                     sampleId={sampleId}
@@ -258,7 +261,7 @@ export function SampleDetail({ caseId, sampleId }: SampleDetailProps) {
                     expectedSizeBytes={inputFile.expectedSizeBytes}
                     status={inputFile.status}
                   />
-                </div>
+                </article>
               ))}
             </div>
           )}

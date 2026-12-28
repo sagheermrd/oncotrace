@@ -1,41 +1,50 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { apiClient } from '@/lib/api/client';
 import { getUploadContentType } from '@/features/input-files/lib/get-upload-content-type';
+import { apiClient } from '@/lib/api/client';
+
+export type UploadPhase =
+  'requesting-url' | 'transferring' | 'verifying' | 'recovering';
 
 type UploadInputFileParams = {
+  file: File;
+  onProgress?: (percentage: number) => void;
+  onPhaseChange?: (phase: UploadPhase) => void;
+};
+
+type UseUploadInputFileParams = {
   caseId: string;
   sampleId: string;
   inputFileId: string;
-  file: File;
-  onProgress?: (percentage: number) => void;
 };
 
 export function useUploadInputFile({
   caseId,
   sampleId,
   inputFileId,
-}: Omit<UploadInputFileParams, 'file' | 'onProgress'>) {
+}: UseUploadInputFileParams) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async ({
       file,
       onProgress,
-    }: Pick<UploadInputFileParams, 'file' | 'onProgress'>) => {
-      // Step 1: Request a presigned upload URL from our API.
-      const { data: uploadData, error: uploadError, response: uploadResponse } =
-        await apiClient.POST(
-          '/api/v1/input-files/{inputFileId}/upload-url',
-          {
-            params: {
-              path: { inputFileId },
-            },
-            body: {
-              contentType:  getUploadContentType(file),
-            },
-          },
-        );
+      onPhaseChange,
+    }: UploadInputFileParams) => {
+      onPhaseChange?.('requesting-url');
+
+      const {
+        data: uploadData,
+        error: uploadError,
+        response: uploadResponse,
+      } = await apiClient.POST('/api/v1/input-files/{inputFileId}/upload-url', {
+        params: {
+          path: { inputFileId },
+        },
+        body: {
+          contentType: getUploadContentType(file),
+        },
+      });
 
       if (uploadError) {
         throw new Error(
@@ -47,45 +56,97 @@ export function useUploadInputFile({
         throw new Error('The upload URL API returned an empty response.');
       }
 
-      // Step 2: Upload directly to MinIO, not through NestJS.
-      await putFileToStorage(
-        uploadData.uploadUrl,
-        uploadData.method,
-        uploadData.requiredHeaders,
-        file,
-        onProgress,
-      );
+      try {
+        // Step 2: Transfer the file directly to private storage.
+        onPhaseChange?.('transferring');
 
-      // Step 3: Ask the API to verify and complete the upload.
-      const { data: completeData, error: completeError, response: completeResponse } =
-        await apiClient.POST(
-          '/api/v1/input-files/{inputFileId}/complete',
-          {
-            params: {
-              path: { inputFileId },
-            },
-            body: {
-              uploadSessionId: uploadData.uploadSessionId,
-            },
+        await putFileToStorage(
+          uploadData.uploadUrl,
+          uploadData.method,
+          uploadData.requiredHeaders,
+          file,
+          onProgress,
+        );
+
+        // Step 3: Verify and complete the upload through the API.
+        onPhaseChange?.('verifying');
+
+        const {
+          data: completeData,
+          error: completeError,
+          response: completeResponse,
+        } = await apiClient.POST('/api/v1/input-files/{inputFileId}/complete', {
+          params: {
+            path: { inputFileId },
           },
-        );
+          body: {
+            uploadSessionId: uploadData.uploadSessionId,
+          },
+        });
 
-      if (completeError) {
-        throw new Error(
-          `File was transferred, but upload verification failed (${completeResponse.status}).`,
-        );
+        if (completeError) {
+          throw new Error(
+            `Upload completion failed (${completeResponse.status}).`,
+          );
+        }
+
+        if (!completeData) {
+          throw new Error(
+            'The upload completion API returned an empty response.',
+          );
+        }
+
+        return completeData;
+      } catch {
+        // The transfer or completion response may have failed even
+        // though the object was successfully stored.
+        onPhaseChange?.('recovering');
+
+        let reconciliationStatus: number | undefined;
+
+        try {
+          const {
+            data: reconciledData,
+            error: reconciliationError,
+            response: reconciliationResponse,
+          } = await apiClient.POST(
+            '/api/v1/input-files/{inputFileId}/reconcile',
+            {
+              params: {
+                path: { inputFileId },
+              },
+            },
+          );
+
+          reconciliationStatus = reconciliationResponse.status;
+
+          if (reconciliationError) {
+            throw new Error('Reconciliation failed.');
+          }
+
+          if (!reconciledData) {
+            throw new Error('Reconciliation returned an empty response.');
+          }
+
+          // Reconciliation confirmed that the object exists and is valid.
+          return reconciledData;
+        } catch {
+          if (reconciliationStatus === 409) {
+            throw new Error(
+              'The upload could not be verified. File status is being refreshed. If it becomes FAILED, you can safely retry.',
+            );
+          }
+
+          throw new Error(
+            'The upload outcome could not be confirmed. The file may already be stored. Check upload status before retrying.',
+          );
+        }
       }
-
-      if (!completeData) {
-        throw new Error(
-          'The upload completion API returned an empty response.',
-        );
-      }
-
-      return completeData;
     },
 
-    onSuccess: async () => {
+    onSettled: async () => {
+      // Also refresh after failures because reconciliation may have
+      // changed the backend status from UPLOADING to FAILED.
       await queryClient.invalidateQueries({
         queryKey: ['sample', caseId, sampleId],
       });
@@ -102,14 +163,18 @@ function putFileToStorage(
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+
     xhr.open(method, uploadUrl);
+
     for (const [name, value] of Object.entries(requiredHeaders)) {
       xhr.setRequestHeader(name, value);
     }
+
     xhr.upload.addEventListener('progress', (event) => {
       if (event.lengthComputable && onProgress) {
         const percentage = Math.round((event.loaded / event.total) * 100);
-        onProgress?.(percentage);
+
+        onProgress(percentage);
       }
     });
 
@@ -133,6 +198,7 @@ function putFileToStorage(
     xhr.addEventListener('abort', () => {
       reject(new Error('File upload was cancelled.'));
     });
+
     xhr.send(file);
   });
 }

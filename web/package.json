@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run typecheck",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "api:generate": "openapi-typescript http://localhost:3000/docs-json -o src/lib/api/schema.d.ts"
+
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

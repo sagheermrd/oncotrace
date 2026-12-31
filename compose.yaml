@@ -36,8 +36,24 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
+  redis:
+    image: redis:7-alpine
+    container_name: oncotrace-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes 
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - oncotrace_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 volumes:
   oncotrace_pgdata:
     name: oncotrace_pgdata
   oncotrace_minio_data:
     name: oncotrace_minio_data
+  oncotrace_redis_data:
+    name: oncotrace_redis_data

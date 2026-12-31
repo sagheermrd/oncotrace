@@ -57,6 +57,13 @@ enum UploadSessionStatus {
   FAILED
 }
 
+enum ProcessingJobStatus {
+  QUEUED
+  PROCESSING
+  SUCCEEDED
+  FAILED
+}
+
 model Organization {
   id          String         @id @default(uuid()) @db.Uuid
   name        String
@@ -142,6 +149,7 @@ model InputFile {
   createdAt              DateTime        @default(now())
   updatedAt              DateTime        @updatedAt
   uploadSessions         UploadSession[]
+  processingJobs         ProcessingJob[]
 
   sample Sample @relation(fields: [organizationId, sampleId], references: [organizationId, id], onDelete: Restrict)
 
@@ -167,4 +175,33 @@ model UploadSession {
 
   @@index([organizationId, inputFileId, createdAt])
   @@index([status, expiresAt])
+}
+
+model ProcessingJob {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @db.Uuid
+  inputFileId    String @db.Uuid
+
+  status        ProcessingJobStatus @default(QUEUED)
+  attemptNumber Int                 @default(0)
+
+  toolName    String? @db.VarChar(100)
+  toolVersion String? @db.VarChar(100)
+
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  errorCode    String? @db.VarChar(100)
+  errorMessage String? @db.VarChar(2000)
+
+  result Json? @db.JsonB
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  inputFile InputFile @relation(fields: [organizationId, inputFileId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, inputFileId, createdAt])
+  @@index([status, createdAt])
 }

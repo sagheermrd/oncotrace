@@ -57,7 +57,7 @@ The latest implementation checkpoint confirmed in development was 49 passing tes
 
 ## Architecture at a glance
 
-- **Frontend:** Next.js App Router, React and TypeScript (planned).
+- **Frontend:** Next.js App Router, React and TypeScript.
 - **Backend:** NestJS modular monolith, REST API.
 - **Database:** PostgreSQL and Prisma 7.
 - **Object storage:** private S3-compatible storage; MinIO locally.
@@ -160,4 +160,4 @@ The API inventory is maintained in [`docs/api/endpoints.md`](docs/api/endpoints.
 
 ## Project status
 
-The repository is under active development. A feature is considered complete only when its implementation, persistence, authorization, tests, documentation and acceptance criteria agree. Roadmap checkboxes must not be marked complete based only on design or code scaffolding.
+The repository is under active development. A feature is considered complete only when its implementation, persistence, authorization, tests, documentation and acceptance criteria agree.

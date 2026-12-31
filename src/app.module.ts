@@ -5,17 +5,20 @@ import { CasesModule } from './cases/cases.module.js';
 import { SamplesModule } from './samples/samples.module.ts';
 import { InputFilesModule } from './input-files/input-files.module.js';
 import StorageConfig from './config/storage.config.js';
+import RedisConfig from './config/redis.config.js';
+import { ProcessingQueueModule } from './processing/processing-queue.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [StorageConfig],
+      load: [StorageConfig, RedisConfig],
     }),
     PrismaModule,
     CasesModule,
     SamplesModule,
     InputFilesModule,
+    ProcessingQueueModule,
   ],
 })
 export class AppModule {}

@@ -2,6 +2,7 @@ import {
   DeleteObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
+  GetObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -15,6 +16,7 @@ import {
   StoredObjectMetadata,
 } from './interfaces/object-storage.interface.js';
 import { S3_CLIENT } from './storage.constants.js';
+import { Readable } from 'stream';
 
 function hexSha256ToBase64(hex: string): string {
   if (!/^[a-fA-F0-9]{64}$/.test(hex)) {
@@ -31,6 +33,22 @@ export class S3StorageService implements ObjectStorage, OnModuleDestroy {
     @Inject(storageConfig.KEY)
     private readonly config: config.ConfigType<typeof storageConfig>,
   ) {}
+
+  async getObjectStream(key: string): Promise<Readable> {
+    const command = new GetObjectCommand({
+      Bucket: this.config.bucket,
+      Key: key,
+    });
+
+    const response = await this.s3Client.send(command);
+    if (!(response.Body instanceof Readable)) {
+      throw new Error(
+        `S3 object body is not a readable Node.js stream: ${key}`,
+      );
+    }
+
+    return response.Body;
+  }
 
   async createPresignedUploadUrl(
     input: CreatePresignedUploadUrlInput,

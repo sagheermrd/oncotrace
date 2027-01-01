@@ -1,3 +1,4 @@
+import type { Readable } from 'node:stream';
 export interface CreatePresignedUploadUrlInput {
   key: string;
   expiresInSeconds: number;
@@ -20,6 +21,6 @@ export interface ObjectStorage {
   ): Promise<string>;
 
   getObjectMetadata(key: string): Promise<StoredObjectMetadata | null>;
-
+  getObjectStream(key: string): Promise<Readable>;
   deleteObject(key: string): Promise<void>;
 }

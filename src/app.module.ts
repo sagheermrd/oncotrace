@@ -6,8 +6,8 @@ import { SamplesModule } from './samples/samples.module.ts';
 import { InputFilesModule } from './input-files/input-files.module.js';
 import StorageConfig from './config/storage.config.js';
 import RedisConfig from './config/redis.config.js';
-import { ProcessingQueueModule } from './processing/processing-queue.module.js';
-
+import { ProcessingQueueModule } from './processing/queue/processing-queue.module.ts';
+import { VcfProcessingModule } from './processing/vcf-processing.module.js';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -19,6 +19,7 @@ import { ProcessingQueueModule } from './processing/processing-queue.module.js';
     SamplesModule,
     InputFilesModule,
     ProcessingQueueModule,
+    VcfProcessingModule,
   ],
 })
 export class AppModule {}

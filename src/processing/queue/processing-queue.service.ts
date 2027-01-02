@@ -3,8 +3,8 @@ import { Job, Queue } from 'bullmq';
 import {
   VCF_PROCESSING_JOB,
   VCF_PROCESSING_QUEUE_TOKEN,
-} from './processing.constants.js';
-import type { VcfProcessingJobData } from './processing.types.js';
+} from './processing.constants.ts';
+import type { VcfProcessingJobData } from './processing.types.ts';
 
 @Injectable()
 export class ProcessingQueueService implements OnModuleDestroy {

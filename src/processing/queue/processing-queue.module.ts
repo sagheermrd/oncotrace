@@ -4,9 +4,9 @@ import { Queue } from 'bullmq';
 import {
   VCF_PROCESSING_QUEUE,
   VCF_PROCESSING_QUEUE_TOKEN,
-} from './processing.constants.js';
+} from './processing.constants.ts';
 import { ProcessingQueueService } from './processing-queue.service.js';
-import type { VcfProcessingJobData } from './processing.types.js';
+import type { VcfProcessingJobData } from './processing.types.ts';
 
 @Module({
   providers: [
